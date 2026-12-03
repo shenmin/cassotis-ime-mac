@@ -37,7 +37,7 @@ struct CandidatePage {
     std::vector<Candidate> candidates;
 };
 struct PreeditWarning { uint32_t start = 0, length = 0; uint8_t kind = 0; };
-enum class CompletionSource : uint8_t { None, UserExact, BaseExact, Transition, LongTransition, LongNeural, DocumentCopy, ExactTailFallback, CustomPhrase, Wubi };
+enum class CompletionSource : uint8_t { None, UserExact, BaseExact, Transition, LongTransition, LongNeural, DocumentCopy, ExactTailFallback, CustomPhrase, Wubi, Address, TypedMemory, SyllableCompletion };
 enum class LeftContextSource : uint8_t { None, Segment, Document, Session };
 struct Result {
     bool handled = false, pending = false, vertical = false;
@@ -70,7 +70,7 @@ struct State {
     uint32_t fuzzy = 0;
     std::string punctuationASCII = "-#*+_=`~[]<>|@";
     bool autoEnglish = true;
-    bool wubiMixed = false, wubiContextOrder = true;
+    bool wubiMixed = false, wubiContextOrder = true, tabMemory = true;
     bool includesCustomPhrases = true;
     std::vector<CustomPhrase> customPhrases;
     uint8_t pageKeys = 0, completionKey = 0, pageSize = 5;

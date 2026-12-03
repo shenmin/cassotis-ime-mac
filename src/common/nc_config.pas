@@ -146,6 +146,7 @@ begin
     Result.dictionary_variant := dv_simplified;
     Result.shortcuts := nc_default_shortcut_config;
     Result.wubi_context_order := True;
+    Result.tab_memory := True;
 end;
 
 end.

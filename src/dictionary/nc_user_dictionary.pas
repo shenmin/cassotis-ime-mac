@@ -418,7 +418,7 @@ function TncUserDictionary.LoadEngineState(out state: TncEngineState): Boolean;
 const
     c_query = 'SELECT key, value FROM meta WHERE key IN (' +
         '''setting.pinyin_scheme'', ''setting.dictionary_variant'', ' +
-        '''setting.wubi_mixed'', ''setting.wubi_context_order'', ' +
+        '''setting.wubi_mixed'', ''setting.wubi_context_order'', ''setting.tab_memory'', ' +
         '''setting.full_width_mode'', ' +
         '''setting.punctuation_full_width'', ' +
         '''setting.decimal_period_after_digit'', ' +
@@ -503,6 +503,8 @@ begin
                 state.dictionary_variant := TncDictionaryVariant(setting_value)
             else if key_name = 'setting.wubi_mixed' then
                 state.wubi_mixed := setting_value <> 0
+            else if key_name = 'setting.tab_memory' then
+                state.tab_memory := setting_value <> 0
             else if key_name = 'setting.wubi_context_order' then
                 state.wubi_context_order := setting_value <> 0
             else if key_name = 'setting.fuzzy_pinyin_enabled' then
@@ -627,6 +629,7 @@ begin
         'setting.pinyin_scheme', UTF8Decode(IntToStr(
         Ord(stored.pinyin_scheme)))) and
         ExecutePairStatement(c_upsert_setting, 'setting.wubi_mixed', IntToStr(Ord(stored.wubi_mixed))) and
+        ExecutePairStatement(c_upsert_setting, 'setting.tab_memory', IntToStr(Ord(stored.tab_memory))) and
         ExecutePairStatement(c_upsert_setting, 'setting.wubi_context_order', IntToStr(Ord(stored.wubi_context_order))) and
         ExecutePairStatement(c_upsert_setting,
         'setting.dictionary_variant', UTF8Decode(IntToStr(

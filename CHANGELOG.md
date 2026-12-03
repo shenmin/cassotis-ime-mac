@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.11.0 (build 12, 2026-12-04)
+
+- Use up to 128 characters of document context for Tab predictions, including incomplete and extendable syllables. Shift + the completion key accepts the first word. The Keys page can disable learning of recurring continuations. A combination typed only once stays in memory.
+- Preserve literal email addresses and URLs in Chinese mode, continue an address at the caret and offer common domain suffixes. Click the current 中/英 indicator in the macOS menu bar to change modes.
+- Retrain the short-completion and continuation decision trees. Check short-phrase and continuation readings against the typed Pinyin, prefer common combinations over rare exact words, and offer common split readings on single-syllable pages. Fix duplicate and missing entries on traditional pages.
+- Update to Cassotis Lexicon v2.11.0 with 272,328 simplified and 275,085 traditional readings. Add a fifth benchmark measuring keys saved during continuous contextual typing.
+
+- The command-line uninstaller now asks you to remove the enabled input source in Keyboard Settings before moving the app. The graphical installer also explains how to restore a missing input menu entry.
+
 ## 2.10.0 (build 11, 2026-11-26)
 
 - Add an optional simplified-Chinese Wubi 86 scheme that also accepts Full Pinyin and initials. Include context-ranked duplicate codes, Wubi word completion, next-key hints and a reverse code on the first complete Pinyin candidate.

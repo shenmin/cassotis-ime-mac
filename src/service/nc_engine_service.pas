@@ -250,6 +250,7 @@ begin
     config.pinyin_input_scheme := state.pinyin_scheme;
     config.wubi_mixed := state.wubi_mixed;
     config.wubi_context_order := state.wubi_context_order;
+    config.tab_memory := state.tab_memory;
     config.fuzzy_pinyin_enabled := state.fuzzy_pinyin_enabled;
     config.fuzzy_pinyin_rules := state.fuzzy_pinyin_rules;
     config.full_width_mode := state.full_width_mode;
@@ -280,6 +281,7 @@ begin
         (old_state.pinyin_scheme <> new_state.pinyin_scheme) or
         (old_state.wubi_mixed <> new_state.wubi_mixed) or
         (old_state.wubi_context_order <> new_state.wubi_context_order) or
+        (old_state.tab_memory <> new_state.tab_memory) or
         (old_state.fuzzy_pinyin_enabled <>
         new_state.fuzzy_pinyin_enabled) or
         (old_state.fuzzy_pinyin_rules <> new_state.fuzzy_pinyin_rules) or
@@ -341,6 +343,7 @@ begin
     next_state.pinyin_scheme := engine_config.pinyin_input_scheme;
     next_state.wubi_mixed := engine_config.wubi_mixed;
     next_state.wubi_context_order := engine_config.wubi_context_order;
+    next_state.tab_memory := engine_config.tab_memory;
     next_state.fuzzy_pinyin_enabled := engine_config.fuzzy_pinyin_enabled;
     next_state.fuzzy_pinyin_rules := engine_config.fuzzy_pinyin_rules;
     next_state.full_width_mode := engine_config.full_width_mode;
@@ -500,7 +503,12 @@ begin
     begin
         key_event.text := context.Composition[index];
         key_event.modifiers := [];
-        if CharInSet(context.Composition[index], ['A'..'Z']) then
+        // Rebuild literal addresses as typed when another client temporarily
+        // owned the engine. Shifted punctuation has to recover its virtual key.
+        if Pos(context.Composition[index], ')!@#$%^&*(') > 0 then
+            key_event.text := Chr(Ord('0') + Pos(context.Composition[index], ')!@#$%^&*(') - 1);
+        if (Pos(context.Composition[index], ')!@#$%^&*(:+<_>?~{|}"') > 0) or
+            CharInSet(context.Composition[index], ['A'..'Z']) then
             key_event.modifiers := [km_shift];
         if (index = 1) and CharInSet(context.Composition[index], ['U','I','V']) and
             not context.QuickInputExplicitEntry then
@@ -848,6 +856,7 @@ begin
         (state.pinyin_scheme <> FState.pinyin_scheme) or
         (state.wubi_mixed <> FState.wubi_mixed) or
         (state.wubi_context_order <> FState.wubi_context_order) or
+        (state.tab_memory <> FState.tab_memory) or
         (state.fuzzy_pinyin_enabled <> FState.fuzzy_pinyin_enabled) or
         (state.fuzzy_pinyin_rules <> FState.fuzzy_pinyin_rules);
     previous_state := FState;
@@ -1117,8 +1126,8 @@ begin
         end;
         SyncStateFromEngine;
         PopulateResult(context, Result);
-        context.LongCompletionPending := QueueLongNeuralCompletion(context);
         context.OneKeyRerankPending := QueueOneKeyRerank(context);
+        context.LongCompletionPending := not context.OneKeyRerankPending and QueueLongNeuralCompletion(context);
         Result.async_pending := context.LongCompletionPending or context.OneKeyRerankPending;
     except
         on exception_value: Exception do
@@ -1167,7 +1176,9 @@ begin
     begin
         context.OneKeyRerankPending := False;
         if not ActivateContext(context) then Exit;
-        if one_key.changed then FEngine.apply_one_key_rerank(one_key.task.request, one_key.chosen);
+        if one_key.changed and FEngine.apply_one_key_rerank(one_key.task.request, one_key.chosen) then
+            SyncContext(context);
+        context.LongCompletionPending := QueueLongNeuralCompletion(context);
         delivered := True;
     end;
     if not delivered then Exit;

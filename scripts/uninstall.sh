@@ -10,12 +10,10 @@ app="$HOME/Library/Input Methods/Cassotis.app"
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")" == org.cassotis.inputmethod.Cassotis ]] || {
     echo 'Refusing to remove a different application at Cassotis.app.' >&2; exit 1;
 }
-if [[ "${1:-}" == --require-disabled ]]; then
-    source_status="$("$control" status || true)"
-    if [[ "$source_status" == *' enabled=1 '* ]]; then
-        echo '请先在“系统设置 → 键盘 → 文字输入 → 编辑”中移除言泉输入法，再点击重试卸载。' >&2
-        exit 3
-    fi
+source_status="$("$control" status || true)"
+if [[ "$source_status" == *' enabled=1 '* ]]; then
+    echo '请先在“系统设置 → 键盘 → 文字输入 → 编辑”中移除言泉输入法，然后重试卸载。' >&2
+    exit 3
 fi
 "$control" prepare-update
 # User enablement belongs to System Settings. Disabling through TIS can alter

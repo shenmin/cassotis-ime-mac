@@ -199,8 +199,8 @@
 - (void)finishEnablement:(BOOL)enabled {
     _enabling=NO; _inputSourceEnabled=enabled; [_progress stopAnimation:nil];
     _heading.stringValue=enabled?@"安装完成":@"已安装，尚未启用";
-    _message.stringValue=enabled?@"言泉输入法已添加到系统输入菜单，可以直接选用。":@"应用已安装，macOS 尚未确认启用言泉输入法。";
-    _steps.stringValue=enabled?@"从菜单栏的输入菜单选择“言泉输入法”，即可开始输入。\n\n输入 nihao，再按空格，可试打“你好”。\n\n原有设置和学习记录已保留。":
+    _message.stringValue=enabled?@"macOS 已允许使用言泉输入法。":@"应用已安装，macOS 尚未确认启用言泉输入法。";
+    _steps.stringValue=enabled?@"从菜单栏的输入菜单选择“言泉输入法”，输入 nihao，再按空格试打“你好”。\n\n若菜单中找不到言泉输入法，打开键盘设置，在“文字输入 → 编辑”中重新添加。添加列表也没有时，请保存工作，退出登录后重新登录。":
         @"如有系统确认窗口，请允许使用言泉输入法，也可点击“重试启用”。\n\n未出现确认时，打开键盘设置，在“文字输入 → 编辑 → + → 中文（简体）”中添加言泉输入法。\n\n添加后返回此窗口，将自动确认启用状态。";
     _primary.enabled=YES; _primary.title=enabled?@"完成":@"重试启用";
     _primary.action=enabled?@selector(quit:):@selector(retryEnablement:);

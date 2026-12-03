@@ -283,6 +283,8 @@ begin
                     end;
                     if (request.payload[0] < 9) or not Odd(request.payload[0]) then
                         engine_state.custom_phrases := previous_state.custom_phrases;
+                    if request.payload[0] < 18 then
+                        engine_state.tab_memory := previous_state.tab_memory;
                     if request.payload[0] < 16 then
                     begin
                         engine_state.wubi_mixed := previous_state.wubi_mixed;

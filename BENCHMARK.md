@@ -1,19 +1,20 @@
 # 言泉输入法 macOS 基准测试
 
-本文记录 macOS **v2.10.0（build 11）** 的完整实测数据，并与前一正式版 **v2.9.0** 对比。基准工具、语料与逐例诊断不随源码分发；构建和使用输入法不依赖这些文件。
+本文记录 macOS **v2.11.0（build 12）** 的完整实测数据，并与前一正式版 **v2.10.0** 对比。基准工具、语料与逐例诊断不随源码分发；构建和使用输入法不依赖这些文件。
 
 ## macOS 版本对比
 
-本轮沿用 v2.9.0 相同语料，没有再次修改案例或读音。v2.10.0 使用本轮完整测量，v2.9.0 及更早版本保留历史成绩。v2.0.0 行的普通字体保留 10 月 23 日原程序搭配原 Lexicon v2.2.0 在相同语料上的重测结果，斜体是原发布值；只有一个数值表示两次相同。版本号均为 macOS 产品版本，旧发布产物和原始报告不改写。
+本轮按词义校对 5 条长句和 4 条短词中“一行”的读音。v2.11.0 的五套基准均为本次实测。前四项的旧版成绩沿用发布记录，新增逐键续写另用 v2.10.0 正式引擎和词库补测。v2.0.0 行的普通字体保留 10 月 23 日原程序搭配原 Lexicon v2.2.0 在相同语料上的重测结果，斜体是原发布值；只有一个数值表示两次相同。版本号均为 macOS 产品版本，旧发布产物和原始报告不改写。
 
-语料来自开发者自己的小说著作 [《永恒的舞动》](https://www.qidian.com/book/1037259117/)。测试在 Apple M2 Pro、32 GiB 内存、macOS 27.2.1 上以原生 arm64 串行运行，使用简体词库及 6 个模型线程，与 v2.9.0 相同。耗时受系统负载影响，不将跨轮波动视作代码优化的证明。
+语料来自开发者自己的小说著作 [《永恒的舞动》](https://www.qidian.com/book/1037259117/)。测试在 Apple M2 Pro、32 GiB 内存、macOS 27.2.1 上以原生 arm64 串行运行，使用简体词库。原有四项沿用上版的 6 线程生产配置。新增逐键续写按上游口径使用 4 个字符模型线程，两个 macOS 版本使用同样配置。耗时受系统负载影响，不将跨轮波动视作代码优化的证明。
 
-本轮测量日期：**2026-11-26（UTC+8）**。
+本轮测量日期：**2026-12-03 至 2026-12-04（UTC+8）**。
 
 ### Cassotis 长句语料基准测试-16300
 
 | macOS 版本 | Top1 | Top2 | 平均 (ms) | P50 (ms) | P95 (ms) | 最大 (ms) |
 | --- | --- | --- | --- | --- | --- | --- |
+| `v2.11.0` | 13,879/16,300 (85.15%) | 14,795/16,300 (90.77%) | 100.366 | 93 | 179 | 546 |
 | `v2.10.0` | 13,871/16,300 (85.10%) | 14,790/16,300 (90.74%) | 96.601 | 90 | 172 | 586 |
 | `v2.9.0` | 13,869/16,300 (85.09%) | 14,789/16,300 (90.73%) | 99.312 | 92 | 177 | 723 |
 | `v2.8.0` | 13,747/16,300 (84.34%) | 14,690/16,300 (90.12%) | 88.809 | 82 | 159 | 533 |
@@ -28,6 +29,7 @@
 
 | macOS 版本 | Top1 | Top2 | 竞争词 Top1 | 竞争词 Top2 | 平均 (ms) | P50 (ms) | P95 (ms) | 最大 (ms) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `v2.11.0` | 63,500/65,000 (97.69%) | 64,562/65,000 (99.33%) | 10,534/11,685 (90.15%) | 11,314/11,685 (96.82%) | 7.866 | 6 | 21 | 65 |
 | `v2.10.0` | 63,499/65,000 (97.69%) | 64,562/65,000 (99.33%) | 10,533/11,685 (90.14%) | 11,312/11,685 (96.81%) | 7.489 | 5 | 20 | 145 |
 | `v2.9.0` | 63,500/65,000 (97.69%) | 64,562/65,000 (99.33%) | 10,534/11,685 (90.15%) | 11,312/11,685 (96.81%) | 7.633 | 6 | 20 | 221 |
 | `v2.8.0` | 63,502/65,000 (97.70%) | 64,565/65,000 (99.33%) | 10,546/11,685 (90.25%) | 11,315/11,685 (96.83%) | 7.459 | 5 | 20 | 69 |
@@ -44,6 +46,7 @@
 
 | macOS 版本 | 补全命中率 | 平均节省按键 | 逐键稳定率 | 按键 P95 (ms) | 最终显示 P95 (ms) |
 | --- | --- | --- | --- | --- | --- |
+| `v2.11.0` | 10,595/12,831 (82.57%) | 2.657 | 2,233/2,287 (97.64%) | 2.087 | 21.419 |
 | `v2.10.0` | 10,561/12,831 (82.31%) | 2.642 | 2,178/2,234 (97.49%) | 2.103 | 19.068 |
 | `v2.9.0` | 10,561/12,831 (82.31%) | 2.642 | 2,178/2,234 (97.49%) | 2.108 | 19.133 |
 | `v2.8.0` | 10,506/12,831 (81.88%) | 2.634 | 2,139/2,200 (97.23%) | 2.107 | 17.968 |
@@ -62,6 +65,7 @@
 
 | macOS 版本 | 局部续写命中率 | 预测提示覆盖率 | 总节省按键 | P95 (ms) |
 | --- | --- | --- | --- | --- |
+| `v2.11.0` | 3,970/16,300 (24.36%) | 16,160/16,300 (99.14%) | 9,668 | 150 |
 | `v2.10.0` | 4,011/16,300 (24.61%) | 16,215/16,300 (99.48%) | 9,835 | 154 |
 | `v2.9.0` | 4,012/16,300 (24.61%) | 16,212/16,300 (99.46%) | 9,836 | 175 |
 | `v2.8.0` | 3,976/16,300 (24.39%) | 16,230/16,300 (99.57%) | 9,816 | 150 |
@@ -72,29 +76,57 @@
 | `v2.0.0` | 3,771/16,300 (23.13%)<br>*3,768/16,300 (23.12%)* | 16,111/16,300 (98.84%)<br>*16,113/16,300 (98.85%)* | 9,303<br>*9,293* | 143<br>*149* |
 | `v1.0.0` | 3,539/16,300 (21.71%) | 15,812/16,300 (97.01%) | 7,539 | 131 |
 
-自 v2.9.0 起，长句补全的结果时限为 120 ms。v1.0.0 至 v2.8.0 使用 80 ms，v0.2.0 使用 50 ms。本轮另以无结果时限复核，命中 4,012 次、净省 9,836 键。
+自 v2.9.0 起，长句补全的结果时限为 120 ms。v1.0.0 至 v2.8.0 使用 80 ms，v0.2.0 使用 50 ms。本轮另以无结果时限复核，命中 3,970 次、净省 9,668 键。
 
-测试程序、基准工具、语料和逐例报告不随公开源码分发。
+### 逐键续写基准测试-1018
+
+| 版本 | 省键率 | 提示正确率 | 接受 Tab 次数 | 按键 P95 (ms) | 提示 P95 (ms) |
+| --- | --- | --- | --- | --- | --- |
+| `v2.11.0` | 11,044/35,563 (31.05%) | 3,532/17,718 (19.93%) | 2,539 | 61.753 | 85.809 |
+| `v2.10.0` | 3,986/35,563 (11.21%) | 2,090/11,887 (17.58%) | 1,163 | 77.318 | 115.708 |
+
+逐个字母输入带前文的句子，只在提示正确且扣除 Tab 后至少净省两键时接受。测试关闭用户学习。v2.10.0 一行是本次用旧版引擎与原版词库在同一批句子上的补测。省键率未计入阅读提示所花的时间。
 
 ## 测试方法与固定输入
 
-四项完整语料串行运行。数据库、五笔码表、语料、程序、运行库、共享核心和验收规则在开始前冻结，结束后复验 SHA-256。测试关闭用户学习，上下文短词只使用每例指定的前文。
+五套基准串行运行。数据库、五笔码表、语料、程序、运行库、共享核心和验收规则在开始前冻结，结束后复验 SHA-256。测试关闭用户学习，上下文短词只使用每例指定的前文。
 
 长句排名分别执行确定性工作量准确率轨和生产计时轨；短词执行无上下文与有上下文两条完整轨；长句 Tab 分别执行无结果时限的 0 ms 对照和 120 ms 生产预算。所有模型均启用，排名失败不回退为无模型成绩。计时顺序为解码、最终候选读取与修正、可见补全；Oracle 诊断在计时后执行。生产轨保留共享模型的 100 ms 取消时限；准确率对照关闭时间截止。节点预算和词库／读音保护在两条轨中都保留。
 
-环境为 Apple M2 Pro、32 GiB、macOS 27.2.1（26B131）、FPC 3.2.2、Xcode 27.2、ORT 1.20.1，原生 arm64，模型使用 6 个推理线程，与 v2.9.0 相同；v2.5.0 之前的测量使用 8 个。Darwin 使用 `mach_absolute_time`；短词 Tab 以微秒采样后换算毫秒，百分位使用 nearest rank。
+环境为 Apple M2 Pro、32 GiB、macOS 27.2.1（26B131）、FPC 3.2.2、Xcode 27.2、ORT 1.20.1，原生 arm64，原有四项使用 6 个推理线程，逐键续写的字符模型使用 4 个线程；v2.5.0 之前的测量使用 8 个。Darwin 使用 `mach_absolute_time`；短词 Tab 以微秒采样后换算毫秒，短词补全的百分位使用 nearest rank。逐键续写按上游协议选取排序后下标为 floor(0.95 × 样本数) 的按键和提示耗时，下标从 0 开始。
 
 | 固定项 | SHA-256 |
 | --- | --- |
-| 长句 16,300 原始语料 | `504d9fdbdad5dd22c41f1611a63d1ce8ccd6df7307ee2e28f904f48bdd23eb20` |
-| 短词 65,000 原始语料 | `f8c9e3cf44009dfd92ca244e5eda695e1e47117ec3de97e284dcafd201be2130` |
-| macOS SC 数据库 | `50763f0e4777f017644a34c75c6e0fcce06833861145bf76b70ce285f478ace3` |
-| macOS TC 数据库 | `6d3f7ab10e31a683502659d1d4eedb506b6892f0d72303bf6880d6c12bbf4022` |
+| 长句 16,300 原始语料 | `09cc1c33106d9f16d68c0a0ba623cacd5595bf46766ac3a1e19ffdc8ba780c82` |
+| 短词 65,000 原始语料 | `e1cfe5e7f509986d8dc023c93f0c0fd0157920ec9b921364c9f3751d71963f56` |
+| 带前文的逐键续写 1,018 句 | `51243cefcd4c0552e161ee170ed6961da17cf36991d886b24a7c6763bfbc58d8` |
+| macOS SC 数据库 | `632e04f9509a90f384c18db6294e20ad876d6037b7d338f28af5ab07adf3b36e` |
+| macOS TC 数据库 | `c6893ea46e708292e3e1329ed8e7e01ea620fd8edad5ac02500e033255a532b9` |
 | 五笔 86 码表 | `71232d0e77edf7a5765866110cefb42322885e213d2c38aac810013d53c05ae4` |
 
-Lexicon v2.10.0 提供 30 个简繁 SQLite 构建输入和一份独立五笔 86 码表。简繁基础读音分别为 **270,463／273,220**。应用携带的字符模型、词表和读音资源与 v2.9.0 相同。五笔只在启用混输时加载。
+Lexicon v2.11.0 提供 30 个简繁 SQLite 构建输入和一份独立五笔 86 码表。简繁基础读音分别为 **272,328／275,085**。应用携带的字符模型、词表和读音资源与 v2.10.0 相同。五笔只在启用混输时加载。
 
 自 v2.5.0 起按最快核心层级确定模型线程数量，查询不可用时回退到物理／系统 CPU 计数，保留 4–8 个线程的边界。实际调度仍由 macOS 管理。v2.5.0 准备期间的 8／6／4 线程隔离对照显示 6 线程更合适；v2.5.0、v2.6.0、v2.7.0、v2.8.0 与 v2.9.0 均采用正式线程策略，重新冻结程序并完整运行全部语料，不使用这些小样本对照代替完整成绩。本轮采用蒸馏后的模型权重，长句 Tab 结果时限为 120 ms，节点预算沿用 v2.8.0。
+
+## macOS v2.11.0 详细结果
+
+短词无上文的 Top1／Top2／Top5／Top9 依次为 61279、63837、64856、64978。带上文的 Top5／Top9 为 64922／64978。短词 Tab 显示 12,796 次，净省 28,150 键。
+
+| 长句续写 | 预测显示 | 精确拼接显示 | 预测命中 | 净节键 | 稳定／兼容对 |
+| --- | --- | --- | --- | --- | --- |
+| 无结果时限 | 16,160 | 0 | 3,970 | 9,668 | 379 / 3694 |
+| 120 ms 生产预算 | 16,160 | 0 | 3,970 | 9,668 | 379 / 3694 |
+
+生产轨共有 16,126 个续写请求，实际应用 15,715 次，完整句命中 204 次。排名测试进程峰值 RSS 为 1,346,544 KiB。
+
+| 本机耗时 (ms) | 平均 | P50 | P95 | 最大 |
+| --- | --- | --- | --- | --- |
+| 长句整句查询 | 100.366 | 93 | 179 | 546 |
+| 短词，无上文 | 5.243 | 4 | 14 | 52 |
+| 短词，有上文 | 7.866 | 6 | 21 | 65 |
+| 短词 Tab 最终显示 | 4.469 | 0.781 | 21.419 | 69.990 |
+| 长句 Tab，无结果时限 | 84.079 | 78 | 151 | 477 |
+| 长句 Tab，120 ms | 83.166 | 77 | 150 | 424 |
 
 ## macOS v2.10.0 详细结果
 
@@ -122,9 +154,9 @@ Lexicon v2.10.0 提供 30 个简繁 SQLite 构建输入和一份独立五笔 86 
 
 ## Shared Corpus Source
 
-All four benchmarks are derived from the developer's own novel, [**Elegance in Timelessness**](https://www.qidian.com/book/1037259117/) (Chinese title: [**永恒的舞动**](https://www.qidian.com/book/1037259117/)).
+All five benchmarks are derived from the developer's own novel, [**Elegance in Timelessness**](https://www.qidian.com/book/1037259117/) (Chinese title: [**永恒的舞动**](https://www.qidian.com/book/1037259117/)).
 
-Benchmark-16300 fixes 16,300 eligible sentences, while Benchmark-65000 fixes 65,000 short-word occurrences. The short-word completion benchmark derives 12,831 incremental completion opportunities from the same short-word cases. The long-sentence completion benchmark reuses the long-sentence corpus to derive 16,300 near-tail opportunities. Benchmark cases are kept separate from the corresponding model-training data.
+Benchmark-16300 fixes 16,300 eligible sentences, while Benchmark-65000 fixes 65,000 short-word occurrences. The short-word completion benchmark derives 12,831 incremental completion opportunities from the same short-word cases. The long-sentence completion benchmark reuses the long-sentence corpus to derive 16,300 near-tail opportunities. The per-keystroke suite samples 1,018 sentences with their original preceding context. It evaluates hints at individual letter boundaries and accepts a correct extension when its net gain is at least two keys. Personal learning and word-only acceptance are disabled. Benchmark cases are kept separate from the corresponding model-training data.
 
 ## Shared Accuracy Equivalence Rule
 
@@ -277,7 +309,7 @@ These values quantify complete-query engine performance and long-tail cost. They
 
 ## Result Publication
 
-The four benchmark tables appear in [README.md](README.md), [简体中文](README.zh-Hans.md) and [繁體中文](README.zh-Hant.md), with macOS v2.10.0 and its preceding release, v2.9.0. The historical v2.0.0 runtime was re-measured on the corrected cases on October 23; italic values preserve its original release measurements. Keep each release’s measured latency, corpus identity and scoring rule. A retrospective scoring change must be labelled and retain the original values; it is not a new engine run. Historical release artifacts and reports remain unchanged.
+The five benchmark tables appear in [README.md](README.md), [简体中文](README.zh-Hans.md) and [繁體中文](README.zh-Hant.md), with macOS v2.11.0 and its preceding release, v2.10.0. The historical v2.0.0 runtime was re-measured on the corrected cases on October 23; italic values preserve its original release measurements. Keep each release’s measured latency, corpus identity and scoring rule. A retrospective scoring change must be labelled and retain the original values; it is not a new engine run. Historical release artifacts and reports remain unchanged.
 
 ## Notes
 
@@ -285,17 +317,22 @@ The benchmarks are expected to evolve with the IME. Future benchmark variants ma
 
 ## 上游来源与对齐记录（补充）
 
-本次参考 [Windows v2.10.0](https://github.com/shenmin/cassotis-ime/releases/tag/v2.10.0) 与 [Cassotis Lexicon v2.10.0](https://github.com/shenmin/cassotis-lexicon/releases/tag/v2.10.0)。Windows 与 macOS 使用相同的长句与短词语料。Windows README 将短词、短词补全和长句续写的 v2.10.0 与 v2.9.0 合并列出。
+本次使用相同的三份输入与两个平台的正式词库。[Windows v2.11.0](https://github.com/shenmin/cassotis-ime/releases/tag/v2.11.0) · [Cassotis Lexicon v2.11.0](https://github.com/shenmin/cassotis-lexicon/releases/tag/v2.11.0)
 
-| 指标 | macOS v2.10.0 | Windows v2.10.0 | 计数差 |
+| 指标 | macOS v2.11.0 | Windows v2.11.0 | 计数差 |
 | --- | --- | --- | --- |
-| 长句 Top1 | 13,871 | 13,871 | 0 |
-| 长句 Top2 | 14,790 | 14,790 | 0 |
-| 上下文短词 Top1 | 63,499 | 63,500 | -1 |
+| 长句 Top1 | 13,879 | 13,879 | 0 |
+| 长句 Top2 | 14,795 | 14,795 | 0 |
+| 上下文短词 Top1 | 63,500 | 63,500 | 0 |
 | 上下文短词 Top2 | 64,562 | 64,563 | -1 |
-| 竞争词 Top1 | 10,533 | 10,534 | -1 |
-| 竞争词 Top2 | 11,312 | 11,313 | -1 |
-| 短词 Tab 命中 | 10,561 | 10,561 | 0 |
-| 长句预测命中 | 4,011 | 4,012 | -1 |
-| 长句净节省按键 | 9,835 | 9,836 | -1 |
-| 长句预测显示 | 16,215 | 16,217 | -2 |
+| 竞争词 Top1 | 10,534 | 10,534 | 0 |
+| 竞争词 Top2 | 11,314 | 11,313 | +1 |
+| 短词 Tab 命中 | 10,595 | 10,595 | 0 |
+| 短词 Tab 稳定对 | 2,233 | 2,233 | 0 |
+| 长句预测命中 | 3,970 | 3,970 | 0 |
+| 长句预测显示 | 16,160 | 16,160 | 0 |
+| 长句净节键 | 9,668 | 9,668 | 0 |
+| 逐键净节键 | 11,044 | 11,044 | 0 |
+| 逐键提示正确数 | 3,532 | 3,532 | 0 |
+| 逐键提示显示数 | 17,718 | 17,718 | 0 |
+| 逐键接受 Tab | 2,539 | 2,539 | 0 |

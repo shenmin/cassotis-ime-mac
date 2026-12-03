@@ -104,6 +104,18 @@ type
           the readings of keys the parser takes for initials (ng: 嗯). }
         function lookup_key_single_chars(const pinyin: string;
             out results: TncCandidateList): Boolean; virtual;
+        { The characters whose reading begins with the letters of a syllable
+          still being typed, heaviest first, at most limit, each with that
+          reading (one entry of syllables a character). }
+        function lookup_syllable_prefix_chars(const letters: string; const limit: Integer;
+            out chars, syllables: TArray<string>): Boolean; virtual;
+        { What the user typed before (nc_typed_memory): a run of typed text
+          to learn from (its characters from new_from on are new), and what
+          follows the end of a text there; with allowed_first, beginning with
+          one of those characters. Nothing without a user dictionary. }
+        procedure learn_typed_run(const run: string; const new_from: Integer); virtual;
+        function lookup_typed_continuation(const typed, allowed_first: string;
+            out suffix: string; out anchor_chars, support, total: Integer): Boolean; virtual;
         procedure begin_learning_batch; virtual;
         procedure commit_learning_batch; virtual;
         procedure rollback_learning_batch; virtual;
@@ -186,6 +198,23 @@ type
         { The same for everyday conversation (LCCC,
           dict_base_conversation_frequency). }
         function get_conversation_frequency_score(const text: string): Integer; virtual;
+        { Whether a word that crosses the end of the text's first Length(typed)
+          characters, which read the typed syllables, reads one of them
+          otherwise, where the typed syllable is a reading of the character
+          but not its heaviest, and no word that reads it as typed is as
+          frequent: such a continuation rereads what was typed (就得到了 for
+          "jiudei", 得到 reads dedao). False where nothing tells. }
+        function text_rereads_typed_syllables(const text: string;
+            const typed: TArray<string>): Boolean; virtual;
+        { Whether a phrase put together from the typed syllables, a character
+          a syllable, holds a common word that reads none of them as typed and
+          is more frequent than every word in it that does: the text says
+          something else than the keys (先着地 for "xianzhede" reads 着地
+          zhaodi). parts: the words the text was cut into, whose dictionary
+          entries read their syllables (nil: none known). False where nothing
+          tells. }
+        function text_misreads_typed_syllables(const text: string;
+            const typed: TArray<string>; const parts: TArray<Integer>): Boolean; virtual;
         { Records each word as the user's own choice, as often as its count says
           (a word's learning bonus grows with the log of its commits); imported
           is the number of words the user dictionary took. }
@@ -479,6 +508,28 @@ begin
     Result := False;
 end;
 
+function TncDictionaryProvider.lookup_syllable_prefix_chars(const letters: string;
+    const limit: Integer; out chars, syllables: TArray<string>): Boolean;
+begin
+    SetLength(chars, 0);
+    SetLength(syllables, 0);
+    Result := False;
+end;
+
+procedure TncDictionaryProvider.learn_typed_run(const run: string; const new_from: Integer);
+begin
+end;
+
+function TncDictionaryProvider.lookup_typed_continuation(const typed, allowed_first: string;
+    out suffix: string; out anchor_chars, support, total: Integer): Boolean;
+begin
+    suffix := '';
+    anchor_chars := 0;
+    support := 0;
+    total := 0;
+    Result := False;
+end;
+
 procedure TncDictionaryProvider.begin_learning_batch;
 begin
 end;
@@ -750,6 +801,18 @@ end;
 function TncDictionaryProvider.get_conversation_frequency_score(const text: string): Integer;
 begin
     Result := 0;
+end;
+
+function TncDictionaryProvider.text_rereads_typed_syllables(const text: string;
+    const typed: TArray<string>): Boolean;
+begin
+    Result := False;
+end;
+
+function TncDictionaryProvider.text_misreads_typed_syllables(const text: string;
+    const typed: TArray<string>; const parts: TArray<Integer>): Boolean;
+begin
+    Result := False;
 end;
 
 function TncDictionaryProvider.import_user_choices(const entries: TncUserWordImportEntries;

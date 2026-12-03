@@ -16,7 +16,7 @@ const
     c_ipc_engine_state_shortcuts_schema_version = 3;
     c_ipc_engine_state_page_size_schema_version = 4;
     // Even state formats omit phrases; the following odd format includes them.
-    c_ipc_engine_state_schema_version = 17;
+    c_ipc_engine_state_schema_version = 19;
     c_ipc_payload_max_text_bytes = 1024 * 1024;
     c_ipc_payload_max_candidates = 256;
 
@@ -1345,6 +1345,7 @@ begin
         writer.WriteBoolean(state.wubi_mixed);
         writer.WriteBoolean(state.wubi_context_order);
         writer.WriteUInt16(0);
+        writer.WriteBoolean(state.tab_memory);
         Result := writer.Finish;
     finally
         writer.Free;
@@ -1493,6 +1494,8 @@ begin
                 reader.ReadBoolean(state.wubi_context_order) and reader.ReadUInt16(reserved) and (reserved = 0);
             if not Result then reader.SetError('Invalid Wubi input settings');
         end;
+        if Result and (version >= 18) then
+            Result := reader.ReadBoolean(state.tab_memory);
         if Result and (version < 16) and ((candidate_page_key_scheme > Ord(cpks_shift_tab)) or
             (second_third_candidate_keys > Ord(stck_semicolon_quote)) or
             (select_character_keys > Ord(sck_brackets))) then

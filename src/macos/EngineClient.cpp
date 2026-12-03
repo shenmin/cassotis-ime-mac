@@ -85,7 +85,7 @@ Result decodeResult(const Bytes &data) {
     }
     if(version>=3) {
         auto source=r.u8();
-        require((source>0 || version>=4) && source<=uint8_t(CompletionSource::Wubi) &&
+        require((source>0 || version>=4) && source<=uint8_t(CompletionSource::SyllableCompletion) &&
             ((source==0)==v.completion.empty()) &&
             r.u8()==0 && r.u16()==0,"Invalid completion source");
         v.completionSource=CompletionSource(source);
@@ -170,7 +170,7 @@ static void normalizeInputSettings(State &s) {
 }
 Bytes encodeState(const State &settings) {
     State s=settings; normalizeInputSettings(s);
-    Writer w; w.schema(s.includesCustomPhrases?17:16); w.u8(s.mode); w.u8(s.dictionary); w.u8(s.scheme); w.u8(s.flags);
+    Writer w; w.schema(s.includesCustomPhrases?19:18); w.u8(s.mode); w.u8(s.dictionary); w.u8(s.scheme); w.u8(s.flags);
     w.u32(s.fuzzy); w.u8(s.pageKeys); w.u8(s.completionKey); w.u8(s.pageSize); w.u8(0);
     for(auto &k:s.shortcuts) { w.u16(k.key); w.u8(k.modifiers); w.u8(0); }
     uint8_t disabled=0; for(int i=0;i<5;++i) if(s.shortcuts[i].disabled) disabled|=1<<i;
@@ -183,11 +183,11 @@ Bytes encodeState(const State &settings) {
     }
     w.u8(s.secondThirdKeys); w.u8(0); w.u16(0);
     w.u8(s.selectCharacterKeys); w.u8(0); w.u16(0);
-    w.u8(s.wubiMixed); w.u8(s.wubiContextOrder); w.u16(0);
+    w.u8(s.wubiMixed); w.u8(s.wubiContextOrder); w.u16(0); w.u8(s.tabMemory);
     return w.data;
 }
 State decodeState(const Bytes &data) {
-    Reader r(data); auto schema=r.schema(); require(schema>=4 && schema<=17,"Unsupported state schema"); State s;
+    Reader r(data); auto schema=r.schema(); require(schema>=4 && schema<=19,"Unsupported state schema"); State s;
     s.includesCustomPhrases=schema>=9 && (schema%2)==1;
     s.mode=r.u8(); s.dictionary=r.u8(); s.scheme=r.u8(); s.flags=r.u8(); s.fuzzy=r.u32();
     s.pageKeys=r.u8(); s.completionKey=r.u8(); s.pageSize=r.u8(); require(r.u8()==0,"Invalid state flags");
@@ -224,6 +224,7 @@ State decodeState(const Bytes &data) {
         require(mixed<=1 && order<=1 && r.u16()==0,"Invalid Wubi input settings");
         s.wubiMixed=mixed; s.wubiContextOrder=order;
     }
+    if(schema>=18) { auto memory=r.u8(); require(memory<=1,"Invalid Tab memory setting"); s.tabMemory=memory; }
     r.end(); require(s.mode<=1 && s.dictionary<=1 && s.scheme<=7 && !(s.flags&~(schema>=14?127:schema>=7?63:schema>=6?31:15)) && (s.flags&80)!=80 &&
         s.pageKeys<=(schema>=16?4:3) && s.completionKey<=1 && s.pageSize>=3 && s.pageSize<=9,"Invalid state values");
     normalizeInputSettings(s);

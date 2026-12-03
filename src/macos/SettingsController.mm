@@ -84,7 +84,7 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
     NSSlider *_fontSize;
     NSTextField *_fontSizeLabel, *_status, *_punctuationSymbols;
     NSButton *_fullWidth, *_punctuation, *_decimalPeriod, *_fuzzy, *_retry, *_resetAppearance, *_logging, *_debugMode, *_rememberMode, *_autoEnglish;
-    NSButton *_wubiOrder;
+    NSButton *_wubiOrder, *_tabMemory;
     NSTextField *_candidateKeyHint;
     NSButton *_importWords, *_exportWords, *_manageWords, *_clearLearning, *_modeHint, *_candidateAtStart;
     BOOL _importing;
@@ -317,13 +317,14 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
     _pageKeys=[self popup:@[@"− / =",@"[ / ]",@", / .",@"Shift + Tab / Tab",@"分号 / 单引号"] identifier:@"candidate-page-keys"];
     _secondThirdKeys=[self popup:@[@"不使用",@"分号 / 单引号",@"− / =", @"[ / ]", @", / ."] identifier:@"second-third-candidate-keys"];
     _selectCharacterKeys=[self popup:@[@"不使用",@"[ 首字 / ] 末字",@"− / =",@", / .",@"分号 / 单引号"] identifier:@"select-character-keys"];
+    _tabMemory=[self check:@"记住打过的话" identifier:@"tab-memory"];
     _completionKey=[self popup:@[@"Tab",@"反引号 `"] identifier:@"completion-key"];
     _candidateKeyHint=[self hint:@""];
     _candidateKeyHint.accessibilityIdentifier=@"candidate-key-effects";
     [self section:@"按键" views:@[[self card:@[[self row:@"候选翻页" control:_pageKeys],
         [self row:@"第二、第三候选" control:_secondThirdKeys],
         [self row:@"以词定字" control:_selectCharacterKeys],
-        [self row:@"一键补全" control:_completionKey]]],
+        [self row:@"一键补全" control:_completionKey],_tabMemory]],
         [self hint:@"有候选时，二三候选键分别选择第二、第三项，以词定字键分别取当前候选的首字、末字。"],
         _candidateKeyHint]];
     [self section:@"快捷键" views:@[[self card:shortcutRows],
@@ -628,7 +629,7 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
         [_customPhrases setPhrases:_state.customPhrases];
         _autoEnglish.state=_state.autoEnglish?NSControlStateValueOn:NSControlStateValueOff;
         _punctuationSymbols.stringValue=[NSString stringWithUTF8String:_state.punctuationASCII.c_str()];
-        [_scheme selectItemAtIndex:_state.wubiMixed?8:_state.scheme]; _wubiOrder.state=_state.wubiContextOrder; [_dictionary selectItemAtIndex:_state.dictionary];
+        [_scheme selectItemAtIndex:_state.wubiMixed?8:_state.scheme]; _wubiOrder.state=_state.wubiContextOrder; _tabMemory.state=_state.tabMemory; [_dictionary selectItemAtIndex:_state.dictionary];
         [_pageKeys selectItemAtIndex:_state.pageKeys]; [_completionKey selectItemAtIndex:_state.completionKey];
         [_secondThirdKeys selectItemAtIndex:_state.secondThirdKeys];
         [_selectCharacterKeys selectItemAtIndex:_state.selectCharacterKeys];
@@ -654,7 +655,7 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
     }
     _fontSize.doubleValue=best; _loading=NO;
     // Do not present placeholder engine state as editable user preferences.
-    for(NSControl *control in @[_scheme,_dictionary,_pageKeys,_completionKey,_secondThirdKeys,_selectCharacterKeys,_pageSize,_theme,_fontSize,
+    for(NSControl *control in @[_scheme,_dictionary,_pageKeys,_completionKey,_tabMemory,_secondThirdKeys,_selectCharacterKeys,_pageSize,_theme,_fontSize,
         _fontFamily,_fullWidth,_punctuation,_fuzzy,_resetAppearance,_candidateLayout,_autoEnglish,_debugMode]) control.enabled=_ready;
     _decimalPeriod.enabled=_ready && _punctuation.state!=0;
     [self updateSchemeControls];
@@ -692,7 +693,7 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
     if(!_ready) { _status.stringValue=@"引擎暂不可用，请重新打开设置后重试。"; return NO; }
     auto state=_state;
     state.autoEnglish=_autoEnglish.state!=0;
-    state.wubiMixed=_scheme.indexOfSelectedItem==8; state.wubiContextOrder=_wubiOrder.state!=0;
+    state.wubiMixed=_scheme.indexOfSelectedItem==8; state.wubiContextOrder=_wubiOrder.state!=0; state.tabMemory=_tabMemory.state!=0;
     state.scheme=state.wubiMixed?0:(uint8_t)_scheme.indexOfSelectedItem; state.dictionary=state.wubiMixed?0:(uint8_t)_dictionary.indexOfSelectedItem;
     state.pageKeys=(uint8_t)_pageKeys.indexOfSelectedItem; state.completionKey=(uint8_t)_completionKey.indexOfSelectedItem;
     state.secondThirdKeys=(uint8_t)_secondThirdKeys.indexOfSelectedItem;

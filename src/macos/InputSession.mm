@@ -12,6 +12,7 @@
 
 static NSTask *engineTask;
 static __weak CassotisInputSession *activeSession;
+static NSStatusItem *modeStatusItem;
 static BOOL modeSourceKnown=NO;
 static NSUInteger modeSourceRevision=0;
 static NSTimeInterval modeSourceActivationUntil=0;
@@ -20,6 +21,7 @@ static NSTimeInterval lastFocusHintTime=0;
 enum class ModeHintReason { Focus, Toggle, Activation };
 @interface CassotisInputSession (SourceFeedback)
 - (void)inputSourceSelected:(BOOL)selected;
+- (void)updateMenuBarMode;
 @end
 NSString *const CassotisInputModeHintKey=@"InputModeHint";
 static NSString *const modeHintChanged=@"CassotisInputModeHintChanged";
@@ -358,8 +360,25 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
 - (void)modeHintPreferenceChanged:(NSNotification *)notification {
     (void)notification; [self cancelModeFeedback];
 }
+- (void)updateMenuBarMode {
+    if(self!=activeSession || !_active || !_modeKnown) return;
+    if(!modeStatusItem)
+        modeStatusItem=[NSStatusBar.systemStatusBar statusItemWithLength:NSVariableStatusItemLength];
+    NSStatusBarButton *button=modeStatusItem.button;
+    button.title=_inputMode==0?@"中":@"英";
+    button.toolTip=_inputMode==0?@"言泉输入法 · 切换到英文":@"言泉输入法 · 切换到中文";
+    button.accessibilityLabel=button.toolTip;
+    button.target=self;
+    button.action=@selector(toggleMenuBarMode:);
+    modeStatusItem.visible=YES;
+}
+- (void)toggleMenuBarMode:(id)sender {
+    (void)sender;
+    if(self==activeSession && _active) [self toggle:0];
+}
 - (void)inputSourceSelected:(BOOL)selected {
-    if(!selected) { [self cancelModeFeedback]; return; }
+    if(!selected) { if(self==activeSession) modeStatusItem.visible=NO; [self cancelModeFeedback]; return; }
+    [self updateMenuBarMode];
     if(!_active || !_result.preedit.empty()) return;
     _modeHintReason=ModeHintReason::Activation;
     _modeFeedbackPending=YES; _modeFeedbackNotBefore=0;
@@ -388,6 +407,7 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
 - (void)showInputMode:(uint8_t)mode {
     if(!_active) return;
     _inputMode=mode; _modeKnown=YES; _modeFeedbackPending=YES;
+    [self updateMenuBarMode];
     _modeHintReason=ModeHintReason::Toggle; _modeFeedbackNotBefore=0;
     _modeFeedbackDeadline=NSProcessInfo.processInfo.systemUptime+0.4;
     // Reached only when the user changed the mode, never when an application
@@ -434,6 +454,7 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
         _engine->active(true);
         auto state=_engine->state(false); _panel.completionKey=state.completionKey;
         _inputMode=state.mode; _wubiMixed=state.wubiMixed; _modeKnown=YES;
+        [self updateMenuBarMode];
         _modeFeedbackDeadline=NSProcessInfo.processInfo.systemUptime+0.4;
         return YES;
     }
@@ -470,7 +491,7 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
         _modeFeedbackDeadline=now+0.6;
         _modeKnown=NO; _modeFeedbackPending=YES; _restorePending=YES;
     }
-    [self ensureReady]; [self restoreRememberedInputModeIfPending]; [self presentModeFeedback];
+    [self ensureReady]; [self restoreRememberedInputModeIfPending]; [self updateMenuBarMode]; [self presentModeFeedback];
     [_timer invalidate]; __weak CassotisInputSession *weak=self;
     _timer=[NSTimer timerWithTimeInterval:0.025 repeats:YES block:^(NSTimer *t){
         (void)t; [weak tick];
@@ -484,7 +505,7 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
     try { if(_engine->connected()) _engine->active(false); } catch(...) { _engine->disconnect(); }
     _engine->disconnect();
     self.client=nil;
-    if(activeSession==self) activeSession=nil;
+    if(activeSession==self) { modeStatusItem.visible=NO; modeStatusItem.button.target=nil; activeSession=nil; }
 }
 - (NSString *)surroundingText {
     @try {
