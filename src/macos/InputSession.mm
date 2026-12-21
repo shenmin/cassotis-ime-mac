@@ -361,7 +361,7 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
     CassotisInputActivity _seen;
     CassotisDecimalInput _decimalInput;
     std::string _passthrough;
-    NSUInteger _pollAttempts;
+    NSUInteger _pollAttempts, _applySerial;
     std::vector<cassotis::Key> _startupKeys;
     NSString *_startupText, *_startupContext;
     NSTimeInterval _startupStarted;
@@ -426,7 +426,7 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
     _modeHintReason=ModeHintReason::Activation;
     _modeFeedbackPending=YES; _modeFeedbackNotBefore=0;
     _modeFeedbackDeadline=NSProcessInfo.processInfo.systemUptime+0.6;
-    [self presentModeFeedback];
+    [self presentModeFeedback]; [self updateTick];
 }
 - (void)presentModeFeedback {
     if(!_modeFeedbackPending || !_modeKnown || !_active) return;
@@ -459,7 +459,7 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
     _restorePending=NO;
     if(CassotisRememberInputModeEnabled())
         CassotisStoreRememberedInputMode([self applicationIdentifier],mode);
-    [self presentModeFeedback];
+    [self presentModeFeedback]; [self updateTick];
 }
 // The client owns the application identity; the workspace is only a fallback
 // for hosts whose text view does not expose one (some WebKit and custom
@@ -535,7 +535,17 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
         _modeKnown=NO; _modeFeedbackPending=YES; _restorePending=YES;
     }
     [self ensureReady]; [self restoreRememberedInputModeIfPending]; [self updateMenuBarMode]; [self presentModeFeedback];
-    [_timer invalidate]; __weak CassotisInputSession *weak=self;
+    [self updateTick];
+}
+// Tick only while work is due: a pending engine result, buffered startup
+// keys, a helper that is not connected or a delayed mode hint. Each change
+// that creates such work passes through apply:, an event, an activation or
+// a mode hint, which all reschedule here. An idle text field gets no wakeups.
+- (void)updateTick {
+    BOOL due=_active && (_result.pending || !_startupKeys.empty() || _modeFeedbackPending || !_engine->connected());
+    if(!due) { [_timer invalidate]; _timer=nil; return; }
+    if(_timer) return;
+    __weak CassotisInputSession *weak=self;
     _timer=[NSTimer timerWithTimeInterval:0.025 repeats:YES block:^(NSTimer *t){
         (void)t; [weak tick];
     }];
@@ -599,6 +609,19 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
         id client=self.client;
         NSString *context=[self captureCompositionContext];
         if(!_active || self.client!=client) return NO;
+        if(!_startupKeys.empty()) {
+            // IMK served the next key during that client call, and it started
+            // the queue with the same context. Only a letter starts a queue,
+            // so this older letter is valid in front of it. The document
+            // delta belongs to whichever key starts the composition.
+            cassotis::Key first=key;
+            first.documentTypedText.swap(_startupKeys.front().documentTypedText);
+            _startupKeys.insert(_startupKeys.begin(),first);
+            _startupText=[str(key.text) stringByAppendingString:_startupText];
+            cassotis::Result preview;preview.handled=true;preview.preedit=utf8(_startupText);
+            [self apply:preview];
+            return YES;
+        }
         _startupContext=context;_startupText=@"";
         _startupStarted=NSProcessInfo.processInfo.systemUptime;
     }
@@ -659,11 +682,26 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
     if(!r.preedit.empty()) [self cancelModeFeedback];
     _result=r;
     _pollAttempts=0;
+    [self updateTick];
+    // IMK waits for each client reply in a nested run loop that also serves
+    // the client's next key, focus change or commit request. When the poll
+    // timer applies late candidates while the user presses Space, the Space
+    // runs to completion inside setMarkedText. A newer update owns the marked
+    // text and candidate window: never replay this one over it.
+    const NSUInteger serial=++_applySerial;
     id client=self.client;
+    auto current=[&](const char *stage) {
+        if(serial==_applySerial && self.client==client && _active) return true;
+        // Opt-in diagnostics record the interrupted call, never input.
+        if(serial!=_applySerial && getenv("CASSOTIS_TRACE_INPUT"))
+            os_log(OS_LOG_DEFAULT,"Cassotis update superseded during %{public}s",stage);
+        return false;
+    };
     @try {
         if(!r.commit.empty()) [client insertText:str(r.commit) replacementRange:NSMakeRange(NSNotFound,NSNotFound)];
-        if(self.client!=client || !_active) return;
+        if(!current("insertText")) return;
         if(begins) [_panel beginCompositionWithClient:client];
+        if(!current("caret")) return;
         NSMutableAttributedString *marked=[[NSMutableAttributedString alloc] initWithString:str(r.preedit)
             attributes:@{NSUnderlineStyleAttributeName:@(NSUnderlineStyleSingle)}];
         for(const auto &span:r.warnings) {
@@ -674,9 +712,12 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
         NSUInteger insertion=r.preeditCaret>=0?MIN(marked.length,NSUInteger(r.preeditCaret)):marked.length;
         [client setMarkedText:marked selectionRange:NSMakeRange(insertion,0)
             replacementRange:NSMakeRange(NSNotFound,NSNotFound)];
-        if(self.client==client && _active) [_panel showResult:r client:client];
+        if(current("setMarkedText")) [_panel showResult:r client:client];
     } @catch(NSException *e) {
-        (void)e; [self clearStartup]; _engine->disconnect(); _result={}; [_panel orderOut:nil];
+        (void)e;
+        // A failed stale call must not discard the newer composition.
+        if(serial!=_applySerial) return;
+        [self clearStartup]; _engine->disconnect(); _result={}; [_panel orderOut:nil];
     }
 }
 - (void)recover {
@@ -684,13 +725,16 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
     [self cancelModeFeedback];
     // The engine never writes to applications. After an uncertain reply, commit
     // only the last visible raw composition and let the current key pass through.
-    NSString *raw=self.preedit; [self clearStartup]; _result={}; _engine->disconnect(); [_panel orderOut:nil];
+    NSString *raw=self.preedit; [self clearStartup]; _result={}; ++_applySerial; _engine->disconnect(); [_panel orderOut:nil];
     CassotisStopEngine();
     if(raw.length) @try { [self.client insertText:raw replacementRange:NSMakeRange(NSNotFound,NSNotFound)]; }
         @catch(NSException *e) { (void)e; }
 }
 - (void)tick {
-    if(!_active || _panel.trackingMenu) return;
+    if(_active && !_panel.trackingMenu) [self runTick];
+    [self updateTick];
+}
+- (void)runTick {
     if(!_startupKeys.empty()) { [self replayStartup]; return; }
     if(!_engine->connected()) { [self ensureReady]; [self restoreRememberedInputModeIfPending]; [self presentModeFeedback]; return; }
     [self presentModeFeedback];
@@ -725,6 +769,11 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
     if(interrupted) [self cancelModifierGesture];
 }
 - (BOOL)handleEvent:(NSEvent *)event {
+    BOOL handled=[self processEvent:event];
+    [self updateTick];
+    return handled;
+}
+- (BOOL)processEvent:(NSEvent *)event {
     if(!_active) return NO;
     // Ordinary releases preserve pending completion and the preceding digit.
     // Modifier-only shortcuts are handled by flagsChanged below.
@@ -780,8 +829,15 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
         _modifiers=(_modifiers&~NSEventModifierFlagCapsLock)|(event.modifierFlags&NSEventModifierFlagCapsLock);
     }
     auto key=CassotisTranslateKey(event,release);
-    const auto selection=clientSelection(self.client);
-    if(event.type==NSEventTypeKeyDown && !(key.modifiers&15) && _result.preedit.empty()) {
+    // The caret only qualifies a period typed right after a digit. Reading it
+    // is a synchronous client round trip that IMK can also use to serve
+    // another request, so ordinary typing and modifier events skip it.
+    NSRange selection=NSMakeRange(NSNotFound,0); BOOL selectionRead=NO;
+    auto readSelection=[&] {
+        if(!selectionRead) { selection=clientSelection(self.client); selectionRead=YES; }
+    };
+    if(event.type==NSEventTypeKeyDown && !(key.modifiers&15) && _result.preedit.empty() && preceding.digit) {
+        readSelection();
         BOOL delayed=preceding.timestamp>0 && event.timestamp>=preceding.timestamp &&
             _seen.lastInput>0 && event.timestamp-_seen.lastInput>0.25;
         BOOL matching=delayed && (key.text=="." || key.special==18) &&
@@ -803,6 +859,9 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
     id eventClient=self.client;
     const bool plainDigit=event.type==NSEventTypeKeyDown && !(key.modifiers&15) &&
         key.text.size()==1 && key.text[0]>='0' && key.text[0]<='9' && _result.preedit.empty();
+    // Read after any startup text above was committed, so the expected
+    // caret follows that text.
+    if(plainDigit) readSelection();
     auto rememberDigit=[&] {
         if(!plainDigit || !_active || self.client!=eventClient) return;
         _decimalInput.digit=key.text[0];
@@ -825,6 +884,9 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
     // application left behind.
     [self restoreRememberedInputModeIfPending];
     try {
+        // Shortcuts and modes change through Settings, menus and engine
+        // shortcuts. One local state request per key (about 13 us median on
+        // Apple silicon) keeps them exact without a cache to invalidate.
         auto state=_engine->state(false); _wubiMixed=state.wubiMixed;
         const auto &modeShortcut=state.shortcuts[0];
         const bool capsModeKey=!modeShortcut.disabled && modeShortcut.key==20 && !modeShortcut.modifiers;
@@ -896,8 +958,8 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
            (!result.handled || result.commit==key.text ||
             result.commit==utf8([NSString stringWithFormat:@"%C",(unichar)(0xff10+key.text[0]-'0')])))
             rememberDigit();
-        // Read the authoritative new mode only for the configured mode key;
-        // ordinary typing adds no state RPC or work to the input path.
+        // Read the authoritative new mode again only for the configured mode
+        // key; ordinary typing adds no second state request.
         if(_active && self.client==eventClient && _engine->connected() &&
            !modeShortcut.disabled && !key.repeat && vk==modeShortcut.key) {
             auto mode=_engine->state(false).mode;
@@ -917,7 +979,7 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
             // Focus changes and startup failures preserve the raw text in the
             // original client. Clear ownership before any reentrant callback.
             NSString *raw=_startupText;id client=self.client;
-            [self clearStartup];_result={};[_panel orderOut:nil];
+            [self clearStartup];_result={};++_applySerial;[_panel orderOut:nil];
             @try { [client insertText:raw replacementRange:NSMakeRange(NSNotFound,NSNotFound)]; }
             @catch(NSException *e) { (void)e; }
             return;
