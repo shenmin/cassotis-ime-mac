@@ -196,7 +196,7 @@ Accuracy is measured in deterministic mode without inference timeouts; latency i
 | `v2.0.0` | 63348/65000 (97.46%)<br>*63362/65000 (97.48%)* | 64346/65000 (98.99%)<br>*64291/65000 (98.91%)* | 10504/11685 (89.89%)<br>*10533/11728 (89.81%)* | 11228/11685 (96.09%)<br>*11244/11728 (95.87%)* | 7.281<br>*7.232* | 5 | 20 | 79<br>*62* |
 | `v1.0.0` | 63036/65000 (96.98%) | 64103/65000 (98.62%) | 10488/11728 (89.43%) | 11196/11728 (95.46%) | 6.801 | 6 | 17 | 40 |
 
-Results above include preceding context. `Contested` denotes queries that map to at least two distinct target words in the corpus. Without preceding context, v2.12.0 ranks the target first in 60,916 of the 65,000 queries and in the first two in 63,680. Full subset breakdowns are in [BENCHMARK.md](BENCHMARK.md).
+Results above include preceding context. `Contested` denotes queries that map to at least two distinct target words in the corpus. Full subset breakdowns are in [BENCHMARK.md](BENCHMARK.md).
 
 ### One-key Completion Context Benchmark-12831
 
