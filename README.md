@@ -70,7 +70,7 @@ The Chinese name **言泉** (Yanquan, "Spring of Words") echoes both the prophet
 ## What's new in 2.12.0
 
 - **Find a character without knowing its reading.** Type `uhs` for 十 using strokes, or `uniuniuniu` for 犇 using the readings of its three parts. Type `ubh` or `ucz` to see the keys and examples.
-- **Fix Pinyin in place.** Move by syllable with ← / → or by letter with Control + ← / →. Shift + ← / → changes candidates. In Double Pinyin, you can display `svji` as `sui ji` and still press Return for the original keys.
+- **Fix Pinyin in place.** Move by syllable with ← / → or by letter with Option + ← / →. Shift + ← / → changes candidates. In Double Pinyin, you can display `svji` as `sui ji` and still press Return for the original keys.
 - **Choose emoji next to matching words.** Up to two appear on each page. Selecting one commits only the emoji and leaves your learned words untouched. Turn suggestions off in General.
 - **Use Space for a short custom phrase.** Check “作为首选” for a single line of up to four characters. For example, bind `ee` to 嗯嗯 and press Space. Longer phrases still use the completion key.
 - **More context for continuous typing.** Sentence ranking and correction use up to 64 preceding characters in the current sentence. In apps that cannot supply context, the input method can use recent digits, letters and spaces until you move the caret, paste or undo.

@@ -1370,7 +1370,6 @@ type
         function is_shuangpin_input: Boolean;
         function can_edit_preedit: Boolean;
         function get_preedit_caret: Integer;
-        function preedit_key(const key_code: Word; const state: TncKeyState): Boolean;
         function preedit_key_prefix: string;
         procedure move_preedit_caret(const key_code: Word; const by_letter: Boolean);
         procedure edit_preedit(const at, remove_count: Integer; const value: string;
@@ -1723,6 +1722,7 @@ type
         function get_debug_pending_commit_segment_path: string;
         function get_dictionary_debug_info: string;
         function should_handle_key(const key_code: Word; const key_state: TncKeyState): Boolean;
+        function preedit_key(const key_code: Word; const state: TncKeyState): Boolean;
         function commit_text(out out_text: string): Boolean;
         function remove_user_candidate(const pinyin: string; const text: string): Boolean; overload;
         function remove_user_candidate(const pinyin: string; const text: string;
@@ -150618,10 +150618,12 @@ end;
 
 function TncEngine.preedit_key(const key_code: Word; const state: TncKeyState): Boolean;
 begin
-    if state.alt_down or state.shift_down then Exit(False);
+    // Option is available when macOS uses Control+arrows for Spaces.
+    // Leave Shift to candidate selection and Control+Option to VoiceOver.
+    if state.shift_down or (state.ctrl_down and state.alt_down) then Exit(False);
     case key_code of
         VK_LEFT, VK_RIGHT: Result := can_edit_preedit;
-        VK_HOME, VK_END, VK_DELETE: Result := not state.ctrl_down and can_edit_preedit;
+        VK_HOME, VK_END, VK_DELETE: Result := not (state.ctrl_down or state.alt_down) and can_edit_preedit;
     else
         Result := False;
     end;
@@ -159795,7 +159797,7 @@ begin
     if preedit_key(key_code, key_state) then
     begin
         if key_code <> VK_DELETE then
-            move_preedit_caret(key_code, key_state.ctrl_down)
+            move_preedit_caret(key_code, key_state.ctrl_down or key_state.alt_down)
         else if (m_preedit_caret >= 0) and (m_preedit_caret < Length(m_composition_display_text)) then
         begin
             m_composition_built_incrementally := True;

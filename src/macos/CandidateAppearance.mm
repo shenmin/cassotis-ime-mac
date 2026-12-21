@@ -112,7 +112,6 @@ CassotisCandidateColors CassotisColors(NSInteger theme, NSAppearance *appearance
 @property(nonatomic, strong) NSView *footer;
 @property(nonatomic, strong) NSView *separator;
 @property(nonatomic, strong) NSButton *completion;
-@property(nonatomic, strong) NSTextField *warning;
 @property(nonatomic, strong) NSImageView *logo;
 @property(nonatomic, strong) NSTextField *version;
 @property(nonatomic, strong) NSTextField *debugLabel;
@@ -164,19 +163,11 @@ CassotisCandidateColors CassotisColors(NSInteger theme, NSAppearance *appearance
     self.logo.frame=NSMakeRect(brandX,floor((self.rowHeight-20)/2),20,20);
     self.version.frame=NSMakeRect(brandX+25,floor((self.rowHeight-self.version.intrinsicContentSize.height)/2),
         versionWidth,self.version.intrinsicContentSize.height);
-    CGFloat textWidth=MAX(0,brandX-12),completionX=0;
-    if(self.warning) {
-        CGFloat warningWidth=MIN(ceil(self.warning.intrinsicContentSize.width),
-            self.completion.enabled?MAX(0,(textWidth-12)/2):textWidth);
-        CGFloat height=MIN(self.rowHeight,self.warning.intrinsicContentSize.height);
-        self.warning.frame=NSMakeRect(0,floor((self.rowHeight-height)/2),warningWidth,height);
-        completionX=MIN(textWidth,warningWidth+12);
-    }
-    CGFloat completionWidth=MAX(0,textWidth-completionX);
+    CGFloat completionWidth=MAX(0,brandX-12);
     if(self.debugLabel) completionWidth=MIN(completionWidth,ceil(self.completion.intrinsicContentSize.width));
-    self.completion.frame=NSMakeRect(completionX,0,completionWidth,self.rowHeight);
+    self.completion.frame=NSMakeRect(0,0,completionWidth,self.rowHeight);
     if(self.debugLabel) {
-        CGFloat left=completionX+(self.completion.enabled?completionWidth+12:0);
+        CGFloat left=self.completion.enabled?completionWidth+12:0;
         CGFloat labelWidth=ceil(self.debugLabel.intrinsicContentSize.width),available=MAX(0,inner-left);
         self.debugLabel.hidden=available<labelWidth;
         self.debugText.hidden=self.debugLabel.hidden;
@@ -225,60 +216,6 @@ static NSString *displayComment(const std::string &raw) {
     // Match Windows format_candidate_line without changing partial commits.
     NSCharacterSet *pinyin=[NSCharacterSet characterSetWithCharactersInString:@"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'"];
     return [comment rangeOfCharacterFromSet:pinyin.invertedSet].location==NSNotFound?@"":comment;
-}
-// Keep the marked-text diagnostics visible even in clients that discard
-// IMK attributes. Scroll the text under the caret within the existing footer.
-@interface CassotisPreeditField : NSTextField
-@property(nonatomic) NSUInteger insertion;
-@property(nonatomic, strong) NSColor *caretColor;
-@end
-@implementation CassotisPreeditField
-- (NSSize)intrinsicContentSize {
-    NSSize size=self.attributedStringValue.size;
-    return NSMakeSize(ceil(size.width)+5,ceil(size.height)+2);
-}
-- (void)drawRect:(NSRect)dirty {
-    (void)dirty;
-    NSAttributedString *value=self.attributedStringValue;
-    BOOL valid=self.insertion<=value.length;
-    if(!valid) { [super drawRect:dirty]; return; }
-    CGFloat x=ceil([value attributedSubstringFromRange:NSMakeRange(0,self.insertion)].size.width);
-    CGFloat width=NSWidth(self.bounds),height=NSHeight(self.bounds);
-    CGFloat scroll=MIN(MAX(0,ceil(value.size.width)+4-width),MAX(0,x+MIN(24,width/3)-width));
-    CGFloat origin=1-scroll;
-    [NSGraphicsContext saveGraphicsState];
-    NSRectClip(self.bounds);
-    [value drawAtPoint:NSMakePoint(origin,floor((height-value.size.height)/2))];
-    [self.caretColor setFill];
-    NSRectFill(NSMakeRect(MIN(width-1,MAX(0,round(origin+x))),1,1,MAX(1,height-2)));
-    [NSGraphicsContext restoreGraphicsState];
-}
-@end
-
-static NSTextField *preeditField(const cassotis::Result &r, NSFont *font, NSColor *muted, NSColor *caret) {
-    NSString *raw=str(r.preedit);
-    if(!raw.length || (r.preeditCaret<0 && r.warnings.empty())) return nil;
-    BOOL warning=!r.warnings.empty();
-    NSString *prefix=warning?@"拼音  ":@"";
-    NSMutableAttributedString *value=[[NSMutableAttributedString alloc] initWithString:[prefix stringByAppendingString:raw]
-        attributes:@{NSFontAttributeName:font,NSForegroundColorAttributeName:muted,
-            NSLigatureAttributeName:@0,NSKernAttributeName:@0}];
-    for(const auto &span:r.warnings) {
-        if(span.start>raw.length || span.length==0 || span.length>raw.length-span.start) continue;
-        [value addAttributes:@{NSForegroundColorAttributeName:NSColor.systemRedColor,
-            NSUnderlineStyleAttributeName:@(NSUnderlineStyleSingle)}
-            range:NSMakeRange(prefix.length+span.start,span.length)];
-    }
-    CassotisPreeditField *field=[[CassotisPreeditField alloc] init];
-    field.editable=NO; field.selectable=NO; field.bezeled=NO; field.drawsBackground=NO;
-    field.maximumNumberOfLines=1; field.lineBreakMode=NSLineBreakByTruncatingTail;
-    field.cell.usesSingleLineMode=YES; field.cell.wraps=NO;
-    field.attributedStringValue=value;
-    field.insertion=r.preeditCaret<0?NSNotFound:prefix.length+MIN(raw.length,NSUInteger(r.preeditCaret));
-    field.caretColor=caret;
-    field.accessibilityIdentifier=warning?@"candidate-pinyin-warning":@"candidate-preedit";
-    field.accessibilityLabel=warning?@"拼音输入有误":@"待上屏拼音"; field.toolTip=raw;
-    return field;
 }
 NSView *CassotisCandidateView(const cassotis::Result &r, CGFloat size, NSString *family,
     NSInteger theme, CGFloat maximumWidth, NSAppearance *appearance,
@@ -400,8 +337,6 @@ NSView *CassotisCandidateView(const cassotis::Result &r, CGFloat size, NSString 
     completion.enabled=!r.completion.empty(); completion.accessibilityIdentifier=@"candidate-completion";
     completion.accessibilityLabel=r.completion.empty()?@"暂无补全":[@"补全，" stringByAppendingString:completionPreview];
     [footer addSubview:completion]; background.completion=completion;
-    NSTextField *warning=preeditField(r,font,colors.muted,colors.text);
-    if(warning) { [footer addSubview:warning]; background.warning=warning; }
     NSString *logoPath=[NSBundle.mainBundle pathForResource:@"Cassotis" ofType:@"png"]?:@"resources/Cassotis.png";
     NSImage *logo=[[NSImage alloc] initWithContentsOfFile:logoPath];
     NSImageView *image=[[NSImageView alloc] init]; image.image=logo;
@@ -437,7 +372,6 @@ NSView *CassotisCandidateView(const cassotis::Result &r, CGFloat size, NSString 
     NSView *separator=[[NSView alloc] init]; separator.wantsLayer=YES; separator.layer.backgroundColor=colors.border.CGColor;
     [background addSubview:separator]; background.separator=separator;
     CGFloat footerWidth=completion.intrinsicContentSize.width+12+20+5+ceil(version.intrinsicContentSize.width);
-    if(warning) footerWidth+=ceil(warning.intrinsicContentSize.width)+12;
     background.preferredSize=NSMakeSize(MIN(maximumWidth,MAX(180,MAX(rowWidth,footerWidth)+16)),(rows.count+1)*background.rowHeight+21);
     [background setFrameSize:background.preferredSize]; [background setNeedsLayout:YES]; [background layoutSubtreeIfNeeded];
     return background;

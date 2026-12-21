@@ -143,7 +143,13 @@ NSRect CassotisPanelFrameAtCaret(NSRect caret, NSSize size, NSRect visible) {
 - (void)showResult:(const cassotis::Result &)r client:(id)client {
     if(_trackingMenu) return;
     NSUInteger revision=++_revision;
-    if(r.preedit.empty() || (r.candidates.empty() && r.rawInput.empty() && r.completion.empty() && r.warnings.empty() && r.preeditCaret<0)) { [self orderOut:nil]; return; }
+    if(r.preedit.empty()) { [self orderOut:nil]; return; }
+    if(r.candidates.empty() && r.rawInput.empty() && r.completion.empty()) {
+        // Keep the composition anchor while only the client shows marked text.
+        // Editing the input can bring candidates back at the same position.
+        [super orderOut:nil];
+        return;
+    }
     NSWindowLevel level=CassotisClientPanelLevel(client);
     NSRect caret=NSZeroRect;
     BOOL hasCaret=CassotisClientCaretRect(client,&caret);

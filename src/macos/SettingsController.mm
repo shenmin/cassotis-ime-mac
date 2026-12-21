@@ -253,7 +253,7 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
     _rememberMode.action=@selector(rememberModeChanged:);
     [self section:@"常规" views:@[[self card:@[[self row:@"语言" control:_dictionary],[self row:@"输入方案" control:_scheme],_wubiOrder,_shuangpinFull,_autoEnglish,_emojiCandidates,_fullWidth,_rememberMode]],
         [self card:@[_punctuation,_decimalPeriod,[self row:@"保持半角的符号" control:_punctuationSymbols],[self row:@"标点预设" control:_punctuationPreset]]],
-        [self hint:@"空格或数字选词，Enter 提交原始按键，Esc 取消。← / → 按音节移动，配合 Control 按字母移动，配合 Shift 切换候选。单按 Shift 切换中英文。"]]];
+        [self hint:@"空格或数字选词，Enter 提交原始按键，Esc 取消。← / → 按音节移动，配合 Option 按字母移动，配合 Shift 切换候选。单按 Shift 切换中英文。"]]];
 
     _theme=[self popup:CassotisCandidateThemeNames() identifier:@"candidate-theme"];
     _theme.action=@selector(appearanceChanged:);

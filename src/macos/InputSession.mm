@@ -142,6 +142,27 @@ static unsigned char unshiftedNumber(unsigned char c, uint32_t modifiers) {
     }
     return c;
 }
+// A terminal's document is the screen buffer. On a fresh prompt the last
+// line can contain just decoration, even after pages of real output. Test
+// Unicode text content, independent of the shell, theme and input spelling.
+static bool terminalLineHasText(NSString *prefix) {
+    static NSCharacterSet *lettersAndNumbers;
+    static dispatch_once_t once;
+    dispatch_once(&once,^{
+        NSMutableCharacterSet *set=[NSCharacterSet.alphanumericCharacterSet mutableCopy];
+        [set formIntersectionWithCharacterSet:NSCharacterSet.nonBaseCharacterSet.invertedSet];
+        lettersAndNumbers=[set copy];
+    });
+    NSRange newline=[prefix rangeOfCharacterFromSet:NSCharacterSet.newlineCharacterSet options:NSBackwardsSearch];
+    NSUInteger start=newline.location==NSNotFound?0:NSMaxRange(newline);
+    return [prefix rangeOfCharacterFromSet:lettersAndNumbers options:NSBackwardsSearch
+        range:NSMakeRange(start,prefix.length-start)].location!=NSNotFound;
+}
+static bool isTerminalApplication(NSString *bundle) {
+    return [bundle isEqual:@"com.apple.Terminal"] || [bundle isEqual:@"com.googlecode.iterm2"] ||
+        [bundle isEqual:@"com.mitchellh.ghostty"] || [bundle isEqual:@"net.kovidgoyal.kitty"] ||
+        [bundle isEqual:@"org.alacritty"];
+}
 // Only observe events IMK delivered to this session that we returned to
 // the host. The next key carries this short delta, never an event history.
 void CassotisNotePassthrough(std::string &delta, const cassotis::Key &key) {
@@ -367,8 +388,10 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
     if(range.length==0 || range.location>length || range.length>length-range.location) return @{};
     for(const auto &span:_result.warnings) {
         if(span.start>length || span.length==0 || span.length>length-span.start) continue;
+        // Some clients preserve underline weight but replace text colors.
         if(range.location>=span.start && NSMaxRange(range)<=span.start+span.length)
             return @{NSForegroundColorAttributeName:NSColor.systemRedColor,
+                     NSUnderlineStyleAttributeName:@(NSUnderlineStyleThick),
                      NSUnderlineColorAttributeName:NSColor.systemRedColor};
     }
     return @{};
@@ -527,7 +550,7 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
     self.client=nil;
     if(activeSession==self) { modeStatusItem.visible=NO; modeStatusItem.button.target=nil; activeSession=nil; }
 }
-- (NSString *)surroundingText {
+- (NSString *)documentPrefix {
     @try {
         NSRange selected=[self.client selectedRange];
         if(selected.location==NSNotFound) return nil;
@@ -541,9 +564,20 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
         return text;
     } @catch(NSException *e) { (void)e; return nil; }
 }
+- (NSString *)captureCompositionContext {
+    NSString *text=[self documentPrefix];
+    if(text && !terminalLineHasText(text) && isTerminalApplication([self applicationIdentifier])) {
+        // Report an empty document and invalidate the session fallback
+        // too. Otherwise the last command can rank the next one. A nil
+        // prefix means unreadable, so keep the normal fallback in that case.
+        _passthrough.assign(1,'\1');
+        return @"";
+    }
+    return text;
+}
 - (void)syncSurrounding {
     if(!_result.preedit.empty()) return;
-    NSString *text=[self surroundingText];
+    NSString *text=[self captureCompositionContext];
     _engine->surrounding(utf8(text),(int32_t)text.length,text!=nil);
 }
 - (void)clearStartup {
@@ -563,7 +597,7 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
     if((!letter && !continuation && !backspace && !space) || _startupKeys.size()>=64) return NO;
     if(!pending) {
         id client=self.client;
-        NSString *context=[self surroundingText];
+        NSString *context=[self captureCompositionContext];
         if(!_active || self.client!=client) return NO;
         _startupContext=context;_startupText=@"";
         _startupStarted=NSProcessInfo.processInfo.systemUptime;
@@ -836,8 +870,13 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
             [self commit]; [self showSettings]; return YES;
         }
         const bool keyDown=event.type==NSEventTypeKeyDown;
-        const bool cursorOnly=keyDown && _result.preeditCaret>=0 && !(key.modifiers&13) &&
-            (key.special==7 || key.special==8 || (!(key.modifiers&2) && (key.special==11 || key.special==12)));
+        const auto mods=key.modifiers&7;
+        const bool cursorOnly=keyDown && _result.preeditCaret>=0 &&
+            (((key.special==7 || key.special==8) && (mods==0 || mods==2 || mods==4)) ||
+             ((key.special==11 || key.special==12) && !mods)) &&
+            std::none_of(std::begin(state.shortcuts),std::end(state.shortcuts),[&](const auto &shortcut) {
+                return !shortcut.disabled && shortcut.key==vk && shortcut.modifiers==mods;
+            });
         if(keyDown && _result.preedit.empty()) {
             [self syncSurrounding];
             key.documentTypedText.swap(_passthrough);

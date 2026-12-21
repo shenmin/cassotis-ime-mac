@@ -3,7 +3,9 @@
 ## 2.12.0 (build 14, 2026-12-21)
 
 - Type unfamiliar characters by stroke order or by the pronunciation of their parts. Try `uhs` for 十 and `uniuniuniu` for 犇. The new entries in the U menu explain both methods.
-- Move within uncommitted Pinyin by syllable with Left and Right, or by letter with Control + Left and Right. Shift + Left and Right select candidates. Double Pinyin can show full syllables while Return still commits the original keys.
+- Move within uncommitted Pinyin by syllable with Left and Right, or by letter with Option + Left and Right. Shift + Left and Right select candidates. Double Pinyin can show full syllables while Return still commits the original keys.
+- Keep Pinyin, its caret and spelling warnings in the application’s text field. The Tab row remains clear when no completion is available.
+- Ignore symbol-only terminal prompts and earlier command output when starting a new line. Text on the current line still provides context.
 - Show up to two emoji per page alongside matching words. Disable them in General. Mark a single-line custom phrase of up to four characters as the first candidate to accept it with Space.
 - Rank short words by dictionary weight when no preceding text is available. Use up to 64 preceding characters in the current sentence for sentence ranking and correction. Offer an alternate sentence for close corrections and reduce interference between unrelated candidates.
 - Keep recent direct input as context in clients that cannot supply surrounding text. Clear this fallback on navigation, paste and undo. Fix rhotic syllable checks and Chinese font name lookup for LXGW WenKai.

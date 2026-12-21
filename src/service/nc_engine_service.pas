@@ -1138,10 +1138,8 @@ begin
                 ((key_code = Ord('U')) or (key_code = Ord('I')) or (key_code = Ord('V')));
         // The client retains the generation for cursor-only navigation.
         // Preserve an in-flight answer and never enqueue a second request.
-        moving_caret := (FEngine.preedit_caret >= 0) and not shortcut_matched and
-            not key_state.shift_down and not key_state.alt_down and
-            ((key_code in [VK_LEFT, VK_RIGHT]) or
-             (not key_state.ctrl_down and (key_code in [VK_HOME, VK_END])));
+        moving_caret := not shortcut_matched and (key_code <> VK_DELETE) and
+            FEngine.preedit_key(key_code, key_state);
         Result.handled := FEngine.process_key(key_code, key_state);
         if Result.handled then
         begin

@@ -4,7 +4,7 @@ Version 2.12.0 (build 14) targets Apple silicon Macs running macOS 14 or later. 
 
 Build 14 fixes candidate placement in Spotlight and the delete button for learned words included in the dictionary. It passed 1,284 core tests. The [benchmark tables](BENCHMARK.md) use the full measurements from the first v2.12.0 build.
 
-Emoji candidates use Apple Color Emoji. macOS 14.0–14.3 uses mappings up to Emoji 15.0. macOS 14.4 and later use mappings up to Emoji 15.1. Control + Left or Right can be reserved by Mission Control. macOS must deliver the shortcut to Cassotis for per-letter navigation to work.
+Emoji candidates use Apple Color Emoji. macOS 14.0–14.3 uses mappings up to Emoji 15.0. macOS 14.4 and later use mappings up to Emoji 15.1. Use Option + Left or Right to move one letter at a time while editing Pinyin. Terminal draws the caret using the cursor style in its active profile.
 
 Version 2.11.0 passed 1,217 core tests, 400 independent character-model score checks and three matching 500-case candidate traces. Coverage includes literal addresses, contextual Tab predictions, word-only acceptance, separate learning dictionaries, and simplified and traditional single-syllable paging. All five Pinyin benchmark results are in [BENCHMARK.md](BENCHMARK.md).
 
@@ -40,7 +40,7 @@ When a client cannot provide surrounding text, composition continues with an emp
 
 Sleep/wake behavior and other third-party application combinations require further runtime validation. Published measurements and their scope are described in [BENCHMARK.md](BENCHMARK.md).
 
-Pinyin diagnostics highlight invalid ranges in the footer beneath the candidate rows, alongside any Tab completion and the logo. The input method also supplies marked-text color attributes, but InputMethodKit or the receiving application may replace inline colors with system styling. The candidate diagnostic remains visible, including when invalid input has no candidates, and clears when the Pinyin is corrected.
+The application’s text field shows the Pinyin being edited and its insertion point. Cassotis marks invalid letters in red with a thicker underline. InputMethodKit or the receiving application may replace either style. The candidate window keeps the Tab completion area clear when there is no suggestion and hides when there are no choices.
 
 Version 2.1.0 native regressions additionally cover Taiwan traditional forms in model scoring, candidates, paging, Tab completion and commits; literal custom phrases remain unchanged. Since v2.7.0, these shared-model paths also cover traditional Chinese and Double Pinyin; loaded-model regressions now cover full Pinyin, all seven Double Pinyin layouts and explicit syllable boundaries in both scripts. Installed desktop checks also verify traditional commits, custom phrases in both scripts, the debug footer and automatic persistence of its independent switch. Native regressions verify that the optional debug footer distinguishes document context, committed text, selected segments, known-empty context and unavailable context; it is off by default and independent of logging.
 
