@@ -128,11 +128,22 @@ function nc_select_character_key_side(const keys: TncSelectCharacterKeys;
 function nc_select_character_of_text(const text: string;
     const last: Boolean): string;
 
+function nc_ctrl_moves_preedit_caret(const key_code: Word;
+    const key_state: TncKeyState; const preedit_caret: Integer): Boolean;
+
 implementation
 
 uses
     SysUtils,
     Classes;
+
+function nc_ctrl_moves_preedit_caret(const key_code: Word;
+    const key_state: TncKeyState; const preedit_caret: Integer): Boolean;
+begin
+    Result := key_state.ctrl_down and not key_state.shift_down and
+        not key_state.alt_down and ((key_code = VK_LEFT) or (key_code = VK_RIGHT)) and
+        (preedit_caret >= 0);
+end;
 
 function normalize_key_code(const key_code: Word): Word;
 begin

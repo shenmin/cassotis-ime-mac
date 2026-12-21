@@ -142,6 +142,25 @@ static unsigned char unshiftedNumber(unsigned char c, uint32_t modifiers) {
     }
     return c;
 }
+// Only observe events IMK delivered to this session that we returned to
+// the host. The next key carries this short delta, never an event history.
+void CassotisNotePassthrough(std::string &delta, const cassotis::Key &key) {
+    if(key.release || key.special==4 || key.special>=20) return;
+    if((key.modifiers&14) || key.special==2 || key.special==6 ||
+       (key.special>=7 && key.special<=14)) {
+        delta.assign(1,'\1'); // selection moved, paste, or unknown edit
+        return;
+    }
+    if(key.special==1) {
+        if(!delta.empty() && delta.back()!='\1' && delta.back()!='\b') delta.pop_back();
+        else delta+='\b';
+    } else if(key.special==3) delta+='\n';
+    else if(key.special==5) delta+=' ';
+    else if(key.text.size()==1 && key.text[0]>=' ' && key.text[0]<127) delta+=key.text;
+    else if(!key.text.empty()) delta.assign(1,'\1');
+    if(delta.size()>64) delta.erase(0,delta.size()-64);
+}
+
 cassotis::Key CassotisTranslateKey(NSEvent *e, BOOL release) {
     cassotis::Key k; auto flags=e.modifierFlags;
     k.modifiers=((flags&NSEventModifierFlagShift)?1:0)|((flags&NSEventModifierFlagControl)?2:0)|
@@ -320,6 +339,7 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
     CassotisModifierTap _tap;
     CassotisInputActivity _seen;
     CassotisDecimalInput _decimalInput;
+    std::string _passthrough;
     NSUInteger _pollAttempts;
     std::vector<cassotis::Key> _startupKeys;
     NSString *_startupText, *_startupContext;
@@ -474,7 +494,7 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
 }
 - (void)activate:(id)client {
     BOOL newActivation=!_active || self.client!=client;
-    if(newActivation) _decimalInput={};
+    if(newActivation) { _decimalInput={}; _passthrough.clear(); }
     // Some clients activate the next IMK controller before deactivating the
     // old one. End the previous marked range before switching the shared core.
     if(activeSession && activeSession!=self) [activeSession deactivate];
@@ -499,7 +519,7 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
     [NSRunLoop.mainRunLoop addTimer:_timer forMode:NSRunLoopCommonModes];
 }
 - (void)deactivate {
-    _decimalInput={};
+    _decimalInput={}; _passthrough.clear();
     [self cancelModeFeedback];
     [self commit]; _active=NO; [_timer invalidate]; _timer=nil; [_panel orderOut:nil];
     try { if(_engine->connected()) _engine->active(false); } catch(...) { _engine->disconnect(); }
@@ -556,6 +576,7 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
         _startupMayCommit|=space || (continuation && key.text[0]!='\'');
     }
     _startupKeys.push_back(key);
+    if(!pending) _startupKeys.back().documentTypedText.swap(_passthrough);
     cassotis::Result preview;preview.handled=true;preview.preedit=utf8(_startupText);
     [self apply:preview];
     return YES;
@@ -616,7 +637,8 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
                 [marked addAttributes:[self markedTextAttributesForRange:NSMakeRange(span.start,span.length)]
                     range:NSMakeRange(span.start,span.length)];
         }
-        [client setMarkedText:marked selectionRange:NSMakeRange(marked.length,0)
+        NSUInteger insertion=r.preeditCaret>=0?MIN(marked.length,NSUInteger(r.preeditCaret)):marked.length;
+        [client setMarkedText:marked selectionRange:NSMakeRange(insertion,0)
             replacementRange:NSMakeRange(NSNotFound,NSNotFound)];
         if(self.client==client && _active) [_panel showResult:r client:client];
     } @catch(NSException *e) {
@@ -624,7 +646,7 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
     }
 }
 - (void)recover {
-    _decimalInput={};
+    _decimalInput={}; _passthrough.clear();
     [self cancelModeFeedback];
     // The engine never writes to applications. After an uncertain reply, commit
     // only the last visible raw composition and let the current key pass through.
@@ -692,6 +714,7 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
     }
     if(event.type==NSEventTypeLeftMouseDown || event.type==NSEventTypeRightMouseDown) {
         if(_panel.visible && NSPointInRect(NSEvent.mouseLocation,_panel.frame)) return NO;
+        _passthrough.assign(1,'\1');
         [self commit]; [self cancelModifierGesture]; return NO;
     }
     BOOL release=NO;
@@ -733,7 +756,10 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
     }
     if((key.modifiers&8) || (key.special==5 && (key.modifiers&2)) || event.keyCode==kVK_Function ||
        ((event.modifierFlags&NSEventModifierFlagFunction) && (!key.special || key.special==5))) {
-        if(event.type!=NSEventTypeFlagsChanged) [self cancelModeFeedback];
+        if(event.type!=NSEventTypeFlagsChanged) {
+            [self cancelModeFeedback];
+            _passthrough.assign(1,'\1');
+        }
         [self commit]; [self cancelModifierGesture]; return NO;
     }
     if(!_startupKeys.empty()) {
@@ -754,7 +780,10 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
         BOOL queued=[self queueStartupKey:key];
         // Standalone digits pass through while the helper starts. Preserve the
         // same evidence as the ready path: it may connect before the next period.
-        if(!queued) rememberDigit();
+        if(!queued) {
+            rememberDigit();
+            if(event.type==NSEventTypeKeyDown) CassotisNotePassthrough(_passthrough,key);
+        }
         return queued;
     }
     // The engine can become ready here rather than in tick, so a key arriving
@@ -786,7 +815,7 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
             auto vk=CassotisShortcutKey(shortcutKey); bool configured=false;
             for(const auto &shortcut:state.shortcuts)
                 if(!shortcut.disabled && shortcut.key==vk && shortcut.modifiers==(key.modifiers&7)) configured=true;
-            if(!configured) { [self commit]; [self cancelModifierGesture]; return NO; }
+            if(!configured) { _passthrough.assign(1,'\1'); [self commit]; [self cancelModifierGesture]; return NO; }
             key=shortcutKey;
             if(key.text.size()==1) key.text[0]=unshiftedNumber(key.text[0],key.modifiers);
         }
@@ -806,8 +835,16 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
             if(modifierOnly) { _settingsGesture=YES; return NO; }
             [self commit]; [self showSettings]; return YES;
         }
-        if(!release && event.type==NSEventTypeKeyDown) [self syncSurrounding];
-        auto result=_engine->key(key);
+        const bool keyDown=event.type==NSEventTypeKeyDown;
+        const bool cursorOnly=keyDown && _result.preeditCaret>=0 && !(key.modifiers&13) &&
+            (key.special==7 || key.special==8 || (!(key.modifiers&2) && (key.special==11 || key.special==12)));
+        if(keyDown && _result.preedit.empty()) {
+            [self syncSurrounding];
+            key.documentTypedText.swap(_passthrough);
+        }
+        auto result=_engine->key(key,cursorOnly);
+        if(keyDown && !result.handled && result.commit.empty() && result.preedit.empty())
+            CassotisNotePassthrough(_passthrough,key);
         // English normally passes through to the client. If the OS supplied
         // an uppercase letter solely because of our mode key, insert the
         // corrected letter once instead of passing that uppercase event on.
@@ -857,7 +894,7 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
     } @finally { _committing=NO; }
 }
 - (void)cancel {
-    _decimalInput={};
+    _decimalInput={}; _passthrough.assign(1,'\1');
     [self cancelModeFeedback];
     [self clearStartup];
     try { if(_engine->connected()) _engine->reset(); } catch(...) { _engine->disconnect(); }

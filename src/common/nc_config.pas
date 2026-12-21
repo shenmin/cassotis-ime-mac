@@ -18,6 +18,9 @@ procedure nc_normalize_input_state(var state: TncEngineState);
 function nc_default_engine_config: TncEngineConfig;
 function nc_normalize_punctuation_ascii_symbols(const value: string): string;
 
+function get_default_shape_table_path(const traditional: Boolean): string;
+function get_default_emoji_table_path(const traditional: Boolean): string;
+
 implementation
 
 uses
@@ -81,6 +84,22 @@ end;
 function get_default_dictionary_path_traditional: string;
 begin
     Result := get_base_dictionary_path('CASSOTIS_DICTIONARY_TC', 'dict_tc.db');
+end;
+
+function get_default_shape_table_path(const traditional: Boolean): string;
+begin
+    if traditional then
+        Result := get_base_dictionary_path('CASSOTIS_SHAPE_TABLE_TC', 'shape_input_tc.txt')
+    else
+        Result := get_base_dictionary_path('CASSOTIS_SHAPE_TABLE', 'shape_input_sc.txt');
+end;
+
+function get_default_emoji_table_path(const traditional: Boolean): string;
+begin
+    if traditional then
+        Result := get_base_dictionary_path('CASSOTIS_EMOJI_TABLE_TC', 'emoji_tc.txt')
+    else
+        Result := get_base_dictionary_path('CASSOTIS_EMOJI_TABLE', 'emoji_sc.txt');
 end;
 
 function get_default_wubi_table_path: string;
@@ -147,6 +166,7 @@ begin
     Result.shortcuts := nc_default_shortcut_config;
     Result.wubi_context_order := True;
     Result.tab_memory := True;
+    Result.emoji_candidates := True;
 end;
 
 end.

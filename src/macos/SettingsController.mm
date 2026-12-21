@@ -84,7 +84,7 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
     NSSlider *_fontSize;
     NSTextField *_fontSizeLabel, *_status, *_punctuationSymbols;
     NSButton *_fullWidth, *_punctuation, *_decimalPeriod, *_fuzzy, *_retry, *_resetAppearance, *_logging, *_debugMode, *_rememberMode, *_autoEnglish;
-    NSButton *_wubiOrder, *_tabMemory;
+    NSButton *_wubiOrder, *_tabMemory, *_emojiCandidates, *_shuangpinFull;
     NSTextField *_candidateKeyHint;
     NSButton *_importWords, *_exportWords, *_manageWords, *_clearLearning, *_modeHint, *_candidateAtStart;
     BOOL _importing;
@@ -228,6 +228,10 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
         [document.widthAnchor constraintEqualToAnchor:_scroll.contentView.widthAnchor]]];
 
     _scheme=[self popup:@[@"全拼",@"微软双拼",@"小鹤双拼",@"自然码双拼",@"搜狗双拼",@"紫光双拼",@"拼音加加",@"智能 ABC 双拼",@"五笔混输（86）"] identifier:@"pinyin-scheme"];
+    _emojiCandidates=[self check:@"候选中显示 Emoji 表情" identifier:@"emoji-candidates"];
+    _emojiCandidates.toolTip=@"在相关词语后显示表情，每页最多两个。选择表情仅上屏表情。";
+    _shuangpinFull=[self check:@"双拼显示全拼音节" identifier:@"shuangpin-full-pinyin"];
+    _shuangpinFull.toolTip=@"把双拼码展开为拼音音节。按 Enter 仍提交原始按键。";
     _wubiOrder=[self check:@"重码按上下文排序" identifier:@"wubi-context-order"];
     _dictionary=[self popup:@[@"简体中文",@"繁體中文"] identifier:@"dictionary"];
     _fullWidth=[self check:@"使用全角输入" identifier:@"full-width"];
@@ -247,9 +251,9 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
     // engine is unavailable and is never sent over IPC.
     _rememberMode=[self check:@"按应用记住中英文状态" identifier:@"remember-input-mode"];
     _rememberMode.action=@selector(rememberModeChanged:);
-    [self section:@"常规" views:@[[self card:@[[self row:@"语言" control:_dictionary],[self row:@"输入方案" control:_scheme],_wubiOrder,_autoEnglish,_fullWidth,_rememberMode]],
+    [self section:@"常规" views:@[[self card:@[[self row:@"语言" control:_dictionary],[self row:@"输入方案" control:_scheme],_wubiOrder,_shuangpinFull,_autoEnglish,_emojiCandidates,_fullWidth,_rememberMode]],
         [self card:@[_punctuation,_decimalPeriod,[self row:@"保持半角的符号" control:_punctuationSymbols],[self row:@"标点预设" control:_punctuationPreset]]],
-        [self hint:@"按 Space 或数字键选词，Enter 提交拼音原文，Esc 取消输入。单独按下并释放 Shift 切换中英文；开启「按应用记住中英文状态」后，每个应用各自保留上次的选择。"]]];
+        [self hint:@"空格或数字选词，Enter 提交原始按键，Esc 取消。← / → 按音节移动，配合 Control 按字母移动，配合 Shift 切换候选。单按 Shift 切换中英文。"]]];
 
     _theme=[self popup:CassotisCandidateThemeNames() identifier:@"candidate-theme"];
     _theme.action=@selector(appearanceChanged:);
@@ -346,7 +350,7 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
         } catch(const std::exception &e) { controller->_status.stringValue=[NSString stringWithUTF8String:e.what()]; return NO; }
     };
     [self section:@"自定义短语" views:@[[self card:@[_customPhrases]],
-        [self hint:@"例如 cx → 春眠不觉晓，处处闻啼鸟。缩写不区分大小写，双拼按实际按键匹配；数字候选与空格选词保持不变。可与 Windows 版互相导入、导出。"]]];
+        [self hint:@"缩写不区分大小写，双拼按实际按键匹配。默认按补全键上屏。单行且不超过 4 个字符的短语可设为首选，按空格直接上屏。"]]];
 
     NSButton *logs=[NSButton buttonWithTitle:@"打开日志文件夹" target:self action:@selector(openLogs:)];
     _logging=[self check:@"启用日志" identifier:@"logging-enabled"];
@@ -504,6 +508,7 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
 - (void)fontCommitted:(id)sender {
     (void)sender; if(_loading || !_ready || _saving) return;
     NSString *value=[_fontFamily.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if([value isEqual:@"霞鹜文楷"] || [value isEqual:@"霞鶩文楷"]) value=@"LXGW WenKai";
     NSUInteger index=[_fontFamilies indexOfObjectPassingTest:^BOOL(NSString *name,NSUInteger i,BOOL *stop) {
         (void)i; (void)stop; return [name caseInsensitiveCompare:value]==NSOrderedSame;
     }];
@@ -516,6 +521,7 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
     _dictionary.enabled=_ready && !mixed;
     _wubiOrder.hidden=!mixed;
     _wubiOrder.enabled=_ready && mixed;
+    _shuangpinFull.enabled=_ready && !mixed && _scheme.indexOfSelectedItem>0;
 }
 - (void)updateCharacterKeyControls {
     using cassotis::CandidateKeyPair;
@@ -627,6 +633,8 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
         if(!engine.connect(CassotisSocketPath().UTF8String)) throw std::runtime_error("正在读取设置，请稍候…");
         _state=engine.state(); _ready=YES;
         [_customPhrases setPhrases:_state.customPhrases];
+        _emojiCandidates.state=_state.emojiCandidates;
+        _shuangpinFull.state=_state.shuangpinFullPinyin;
         _autoEnglish.state=_state.autoEnglish?NSControlStateValueOn:NSControlStateValueOff;
         _punctuationSymbols.stringValue=[NSString stringWithUTF8String:_state.punctuationASCII.c_str()];
         [_scheme selectItemAtIndex:_state.wubiMixed?8:_state.scheme]; _wubiOrder.state=_state.wubiContextOrder; _tabMemory.state=_state.tabMemory; [_dictionary selectItemAtIndex:_state.dictionary];
@@ -655,7 +663,7 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
     }
     _fontSize.doubleValue=best; _loading=NO;
     // Do not present placeholder engine state as editable user preferences.
-    for(NSControl *control in @[_scheme,_dictionary,_pageKeys,_completionKey,_tabMemory,_secondThirdKeys,_selectCharacterKeys,_pageSize,_theme,_fontSize,
+    for(NSControl *control in @[_scheme,_dictionary,_emojiCandidates,_pageKeys,_completionKey,_tabMemory,_secondThirdKeys,_selectCharacterKeys,_pageSize,_theme,_fontSize,
         _fontFamily,_fullWidth,_punctuation,_fuzzy,_resetAppearance,_candidateLayout,_autoEnglish,_debugMode]) control.enabled=_ready;
     _decimalPeriod.enabled=_ready && _punctuation.state!=0;
     [self updateSchemeControls];
@@ -692,6 +700,8 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
 - (BOOL)persistSettings {
     if(!_ready) { _status.stringValue=@"引擎暂不可用，请重新打开设置后重试。"; return NO; }
     auto state=_state;
+    state.emojiCandidates=_emojiCandidates.state!=0;
+    state.shuangpinFullPinyin=_shuangpinFull.state!=0;
     state.autoEnglish=_autoEnglish.state!=0;
     state.wubiMixed=_scheme.indexOfSelectedItem==8; state.wubiContextOrder=_wubiOrder.state!=0; state.tabMemory=_tabMemory.state!=0;
     state.scheme=state.wubiMixed?0:(uint8_t)_scheme.indexOfSelectedItem; state.dictionary=state.wubiMixed?0:(uint8_t)_dictionary.indexOfSelectedItem;

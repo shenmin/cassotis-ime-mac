@@ -48,12 +48,14 @@ std::string Reader::string() {
 uint16_t Reader::schema() { auto v=u16(); require(u16()==0,"Invalid schema flags"); return v; }
 void Reader::end() { require(offset==data.size(),"Trailing IPC payload"); }
 Bytes encodeKey(const Key &k) {
-    Writer w; w.schema(2); w.u16(k.special); w.u16(0); w.u32(k.modifiers); w.u32(k.scan);
-    w.u32((k.release?1:0)|(k.repeat?2:0)); w.u64(k.timestamp); w.string(k.text); w.u16(k.precedingDigit); w.u16(0); return w.data;
+    Writer w; w.schema(k.documentTypedText.empty()?2:3); w.u16(k.special); w.u16(0); w.u32(k.modifiers); w.u32(k.scan);
+    w.u32((k.release?1:0)|(k.repeat?2:0)); w.u64(k.timestamp); w.string(k.text); w.u16(k.precedingDigit); w.u16(0);
+    if(!k.documentTypedText.empty()) w.string(k.documentTypedText);
+    return w.data;
 }
 static Candidate readCandidate(Reader &r) {
     Candidate c; c.source=r.u8(); c.kind=r.u8(); auto weight=r.u8(), deletable=r.u8();
-    require(c.source<=3 && c.kind<=2 && weight<=1 && deletable<=1,"Invalid candidate flags"); c.deletable=deletable;
+    require(c.source<=5 && c.kind<=2 && weight<=1 && deletable<=1,"Invalid candidate flags"); c.deletable=deletable;
     for(int j=0;j<3;++j) r.u32(); require(!(r.u32()&~2047u),"Invalid fuzzy rules");
     c.text=r.string(); c.comment=r.string(); return c;
 }
@@ -61,7 +63,7 @@ static bool sameCandidate(const Candidate &a,const Candidate &b) {
     return a.text==b.text && a.comment==b.comment && a.source==b.source && a.kind==b.kind && a.deletable==b.deletable;
 }
 Result decodeResult(const Bytes &data) {
-    Reader r(data); auto version=r.schema(); require(version>=1 && version<=9,"Unsupported result schema"); Result v;
+    Reader r(data); auto version=r.schema(); require(version>=1 && version<=10,"Unsupported result schema"); Result v;
     auto handled=r.u8(); require(handled<=1 && r.u16()==0,"Invalid result flags"); v.handled=handled;
     auto flags=r.u8(); require((flags&~1)==0,"Invalid result flags"); v.pending=flags&1;
     v.selected=int32_t(r.u32()); v.page=int32_t(r.u32()); v.pages=int32_t(r.u32()); auto error=r.u32();
@@ -134,6 +136,17 @@ Result decodeResult(const Bytes &data) {
     }
     if(version>=8) { auto vertical=r.u8(); require(vertical<=1,"Invalid candidate layout"); v.vertical=vertical; }
     if(version>=9) v.firstCandidateWubiCode=r.string();
+    if(version>=10) {
+        auto caret=r.u32();
+        uint32_t units=0;
+        for(unsigned char c:v.preedit) {
+            if((c&0xc0)==0x80) continue;
+            require(c<0xf0 || caret!=units+1,"Preedit caret splits a surrogate pair");
+            units+=c>=0xf0?2:1;
+        }
+        require(caret<=units,"Invalid preedit caret");
+        v.preeditCaret=int32_t(caret);
+    }
     r.end(); require(v.selected>=-1 && v.selected<int32_t(count),"Invalid candidate selection");
     require(v.page>=0 && v.pages>=0 && (v.pages==0 || v.page<v.pages),"Invalid candidate page");
     if(error) throw std::runtime_error("Engine error: "+message);
@@ -168,9 +181,20 @@ static void normalizeInputSettings(State &s) {
     auto character=selectCharacterKeyPair(s.selectCharacterKeys);
     if(character==page || character==secondThirdKeyPair(s.secondThirdKeys)) s.selectCharacterKeys=0;
 }
+bool candidatePhraseAllowed(const std::string &text) {
+    if(text.empty() || text.size()>16 ||
+       !validUTF8(reinterpret_cast<const uint8_t *>(text.data()),text.size())) return false;
+    // Count Unicode scalars, just like the Pascal engine and Windows importer.
+    unsigned count=0;
+    for(unsigned char c:text) {
+        if(c<0x20 || ((c&0xc0)!=0x80 && ++count>4)) return false;
+    }
+    return text.find("\xC2\x85")==std::string::npos && text.find("\xE2\x80\xA8")==std::string::npos &&
+        text.find("\xE2\x80\xA9")==std::string::npos;
+}
 Bytes encodeState(const State &settings) {
     State s=settings; normalizeInputSettings(s);
-    Writer w; w.schema(s.includesCustomPhrases?19:18); w.u8(s.mode); w.u8(s.dictionary); w.u8(s.scheme); w.u8(s.flags);
+    Writer w; w.schema(s.includesCustomPhrases?21:20); w.u8(s.mode); w.u8(s.dictionary); w.u8(s.scheme); w.u8(s.flags);
     w.u32(s.fuzzy); w.u8(s.pageKeys); w.u8(s.completionKey); w.u8(s.pageSize); w.u8(0);
     for(auto &k:s.shortcuts) { w.u16(k.key); w.u8(k.modifiers); w.u8(0); }
     uint8_t disabled=0; for(int i=0;i<5;++i) if(s.shortcuts[i].disabled) disabled|=1<<i;
@@ -179,15 +203,19 @@ Bytes encodeState(const State &settings) {
     if(s.includesCustomPhrases) {
         require(s.customPhrases.size()<=1024,"Too many custom phrases");
         w.u32(uint32_t(s.customPhrases.size()));
-        for(const auto &phrase:s.customPhrases) { w.string(phrase.shortcut); w.string(phrase.text); }
+        for(const auto &phrase:s.customPhrases) {
+            require(!phrase.asCandidate || candidatePhraseAllowed(phrase.text),"Invalid first-candidate phrase");
+            w.string(phrase.shortcut); w.string(phrase.text); w.u8(phrase.asCandidate);
+        }
     }
     w.u8(s.secondThirdKeys); w.u8(0); w.u16(0);
     w.u8(s.selectCharacterKeys); w.u8(0); w.u16(0);
     w.u8(s.wubiMixed); w.u8(s.wubiContextOrder); w.u16(0); w.u8(s.tabMemory);
+    w.u8(s.emojiCandidates); w.u8(s.shuangpinFullPinyin);
     return w.data;
 }
 State decodeState(const Bytes &data) {
-    Reader r(data); auto schema=r.schema(); require(schema>=4 && schema<=19,"Unsupported state schema"); State s;
+    Reader r(data); auto schema=r.schema(); require(schema>=4 && schema<=21,"Unsupported state schema"); State s;
     s.includesCustomPhrases=schema>=9 && (schema%2)==1;
     s.mode=r.u8(); s.dictionary=r.u8(); s.scheme=r.u8(); s.flags=r.u8(); s.fuzzy=r.u32();
     s.pageKeys=r.u8(); s.completionKey=r.u8(); s.pageSize=r.u8(); require(r.u8()==0,"Invalid state flags");
@@ -205,6 +233,11 @@ State decodeState(const Bytes &data) {
         auto count=r.u32(); require(count<=1024,"Too many custom phrases");
         for(uint32_t i=0;i<count;++i) {
             CustomPhrase phrase{r.string(),r.string()};
+            if(schema>=21) {
+                auto flag=r.u8();
+                require(flag<=1 && (!flag || candidatePhraseAllowed(phrase.text)),"Invalid first-candidate phrase");
+                phrase.asCandidate=flag;
+            }
             require(!phrase.shortcut.empty() && phrase.shortcut.size()<=32 &&
                 phrase.shortcut.find_first_not_of("abcdefghijklmnopqrstuvwxyz")==std::string::npos &&
                 !phrase.text.empty() && phrase.text.size()<=4096*3,"Invalid custom phrase");
@@ -225,6 +258,11 @@ State decodeState(const Bytes &data) {
         s.wubiMixed=mixed; s.wubiContextOrder=order;
     }
     if(schema>=18) { auto memory=r.u8(); require(memory<=1,"Invalid Tab memory setting"); s.tabMemory=memory; }
+    if(schema>=20) {
+        auto emoji=r.u8(),full=r.u8();
+        require(emoji<=1 && full<=1,"Invalid display preferences");
+        s.emojiCandidates=emoji; s.shuangpinFullPinyin=full;
+    }
     r.end(); require(s.mode<=1 && s.dictionary<=1 && s.scheme<=7 && !(s.flags&~(schema>=14?127:schema>=7?63:schema>=6?31:15)) && (s.flags&80)!=80 &&
         s.pageKeys<=(schema>=16?4:3) && s.completionKey<=1 && s.pageSize>=3 && s.pageSize<=9,"Invalid state values");
     normalizeInputSettings(s);
@@ -255,11 +293,11 @@ static void transfer(int fd, uint8_t *data, size_t size, bool sending,
         require(count>0,"Engine disconnected"); data+=count; size-=size_t(count);
     }
 }
-Bytes EngineClient::transact(uint16_t type,const Bytes &payload,int timeoutMs) {
+Bytes EngineClient::transact(uint16_t type,const Bytes &payload,int timeoutMs, bool keepGeneration) {
     require(fd_>=0,"Engine is not ready");
     try {
         uint64_t id=++request_;
-        if(type!=12 && type!=17) ++generation_;
+        if(type!=12 && type!=17 && !keepGeneration) ++generation_;
         uint64_t generation=generation_; Writer w;
         w.u32(0x4d495343); w.u16(1); w.u16(0); w.u16(type); w.u16(0); w.u32(0);
         w.u64(id); w.u64(1); w.u64(generation); w.u32(uint32_t(payload.size()));
@@ -286,8 +324,8 @@ void EngineClient::surrounding(const std::string &s,int32_t c,bool reported) {
     if(!reported) w.u8(0);
     transact(9,w.data);
 }
-Result EngineClient::key(const Key &k) {
-    try { return decodeResult(transact(10,encodeKey(k))); } catch(...) { disconnect();throw; }
+Result EngineClient::key(const Key &k, bool cursorOnly) {
+    try { return decodeResult(transact(10,encodeKey(k),1000,cursorOnly)); } catch(...) { disconnect();throw; }
 }
 Result EngineClient::poll() {
     try { return decodeResult(transact(17,{})); } catch(...) { disconnect();throw; }

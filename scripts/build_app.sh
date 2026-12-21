@@ -34,7 +34,7 @@ cp "$bin/libcassotis_ort.dylib" "$bin/libonnxruntime.1.20.1.dylib" "$app/Content
 rsync -a --delete --delete-excluded --exclude='char_lm.onnx.[0-9][0-9][0-9]' --exclude='*.joining' "$root/data/models/" "$app/Contents/Resources/models/"
 python3 -B "$root/scripts/prepare_model_metadata.py" "$app/Contents/Resources/models"
 cp "$root/build/dictionaries/dict_sc.db" "$root/build/dictionaries/dict_tc.db" \
-    "$root/build/dictionaries/wubi86_table.txt" "$app/Contents/Resources/dictionaries/"
+    "$root/build/dictionaries/"{wubi86_table,shape_input_sc,shape_input_tc,emoji_sc,emoji_tc}.txt "$app/Contents/Resources/dictionaries/"
 cp "$root/resources/Info.plist" "$app/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $version" "$app/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $bundle_build" "$app/Contents/Info.plist"
@@ -48,6 +48,7 @@ rm -rf "$app/Contents/Resources/licenses/rbt3" "$app/Contents/Resources/licenses
 rsync -a "$root/third_party/freepascal/" "$app/Contents/Resources/licenses/freepascal/"
 cp "$root/third_party/english/NOTICE" "$app/Contents/Resources/licenses/EnglishWordList.txt"
 cp "$root/third_party/wubi_haifeng/LICENSE" "$app/Contents/Resources/licenses/Wubi-Haifeng.txt"
+rsync -a "$root/third_party/emoji" "$root/third_party/shape_input" "$app/Contents/Resources/licenses/"
 cp "$root/third_party/opencc/LICENSE" "$app/Contents/Resources/licenses/OpenCC.txt"
 cp "$root/LICENSE" "$app/Contents/Resources/licenses/Cassotis.txt"
 cp "$root/third_party/onnxruntime/LICENSE" "$app/Contents/Resources/licenses/ONNXRuntime.txt"

@@ -25,6 +25,9 @@ static BOOL phraseTextValid(NSString *text) {
     }
     return YES;
 }
+static BOOL candidateAllowed(NSString *text) {
+    return text.length<=8 && phraseTextValid(text) && cassotis::candidatePhraseAllowed(text.UTF8String);
+}
 NSString *CassotisCustomPhrasePreview(NSString *text) {
     NSUInteger count=MIN(text.length,120);
     if(count<text.length && CFStringIsSurrogateHighCharacter([text characterAtIndex:count-1])) --count;
@@ -41,19 +44,24 @@ BOOL CassotisParseCustomPhrases(NSData *data,std::vector<cassotis::CustomPhrase>
     }
     std::vector<cassotis::CustomPhrase> parsed;
     for(id row in rows) {
-        if(![row isKindOfClass:NSArray.class] || [row count]!=2 ||
+        if(![row isKindOfClass:NSArray.class] || ([row count]!=2 && [row count]!=3) ||
+            ([row count]==3 && CFGetTypeID((__bridge CFTypeRef)row[2])!=CFBooleanGetTypeID()) ||
             ![row[0] isKindOfClass:NSString.class] || ![row[1] isKindOfClass:NSString.class] ||
             !phraseKey(row[0]) || !phraseTextValid(row[1])) {
             if(error) *error=@"每条短语须包含 1–32 个英文字母的缩写和非空内容（最多 4096 字符）。";
             return NO;
         }
-        parsed.push_back({phraseKey(row[0]).UTF8String,[row[1] UTF8String]});
+        bool first=[row count]==3 && [row[2] boolValue] && candidateAllowed(row[1]);
+        parsed.push_back({phraseKey(row[0]).UTF8String,[row[1] UTF8String],first});
     }
     phrases=std::move(parsed); return YES;
 }
 NSData *CassotisCustomPhraseJSON(const std::vector<cassotis::CustomPhrase> &phrases) {
     NSMutableArray *rows=[NSMutableArray array];
-    for(const auto &phrase:phrases) [rows addObject:@[phraseString(phrase.shortcut),phraseString(phrase.text)]];
+    for(const auto &phrase:phrases) {
+        NSString *key=phraseString(phrase.shortcut),*text=phraseString(phrase.text);
+        [rows addObject:phrase.asCandidate && candidateAllowed(text)?@[key,text,@YES]:@[key,text]];
+    }
     return [NSJSONSerialization dataWithJSONObject:rows options:NSJSONWritingPrettyPrinted error:nil];
 }
 
@@ -99,7 +107,7 @@ static BOOL phraseEditingKey(NSTextView *editor,NSEvent *event) {
     NSTableView *_table;
     NSTextField *_key, *_notice, *_listTitle;
     NSTextView *_text;
-    NSButton *_submit, *_cancel;
+    NSButton *_submit, *_cancel, *_asCandidate;
     NSArray<NSButton *> *_actions;
     std::vector<cassotis::CustomPhrase> _saved;
     NSInteger _editingRow;
@@ -112,9 +120,11 @@ static BOOL phraseEditingKey(NSTextView *editor,NSEvent *event) {
     _table=[[NSTableView alloc] init]; _table.delegate=self; _table.dataSource=self;
     _table.rowHeight=28; _table.usesAlternatingRowBackgroundColors=YES;
     _table.accessibilityIdentifier=@"custom-phrase-list";
-    for(NSString *title in @[@"缩写",@"短语内容"]) {
+    for(NSString *title in @[@"缩写",@"短语内容",@"上屏"]) {
         NSTableColumn *column=[[NSTableColumn alloc] initWithIdentifier:title]; column.title=title;
-        column.width=[title isEqual:@"缩写"]?100:320; column.minWidth=70;
+        BOOL content=[title isEqual:@"短语内容"];
+        column.width=content?300:([title isEqual:@"缩写"]?96:60); column.minWidth=content?120:60;
+        column.resizingMask=content?NSTableColumnAutoresizingMask:NSTableColumnUserResizingMask;
         [_table addTableColumn:column];
     }
     NSScrollView *list=[[NSScrollView alloc] init]; list.documentView=_table;
@@ -149,7 +159,10 @@ static BOOL phraseEditingKey(NSTextView *editor,NSEvent *event) {
     [_submit.widthAnchor constraintGreaterThanOrEqualToConstant:96].active=YES;
     _cancel=[NSButton buttonWithTitle:@"清空" target:self action:@selector(cancel:)];
     _cancel.accessibilityIdentifier=@"custom-phrase-cancel";
-    NSStackView *editActions=[NSStackView stackViewWithViews:@[_submit,_cancel]]; editActions.spacing=8;
+    _asCandidate=[NSButton checkboxWithTitle:@"作为首选" target:self action:@selector(placementChanged:)];
+    _asCandidate.accessibilityIdentifier=@"custom-phrase-first-candidate";
+    _asCandidate.toolTip=@"限单行、最多 4 个字符。选中后按空格上屏。";
+    NSStackView *editActions=[NSStackView stackViewWithViews:@[_submit,_cancel,_asCandidate]]; editActions.spacing=8;
     NSTextField *keyLabel=[NSTextField labelWithString:@"缩写"];
     NSTextField *textLabel=[NSTextField labelWithString:@"短语内容"];
     _listTitle=[NSTextField labelWithString:@""]; _listTitle.font=[NSFont boldSystemFontOfSize:13];
@@ -170,6 +183,8 @@ static BOOL phraseEditingKey(NSTextView *editor,NSEvent *event) {
 - (NSView *)tableView:(NSTableView *)tableView viewForTableColumn:(NSTableColumn *)column row:(NSInteger)row {
     (void)tableView;
     const auto &phrase=_saved[row];
+    if([column.identifier isEqual:@"上屏"])
+        return [NSTextField labelWithString:phrase.asCandidate?@"首选":@"补全"];
     NSString *value=phraseString([column.identifier isEqual:@"缩写"]?phrase.shortcut:phrase.text);
     NSTextField *field=[NSTextField labelWithString:CassotisCustomPhrasePreview(value)];
     field.lineBreakMode=NSLineBreakByTruncatingTail; return field;
@@ -185,12 +200,14 @@ static BOOL phraseEditingKey(NSTextView *editor,NSEvent *event) {
 - (void)showSelection {
     _loading=YES; _editingRow=_table.selectedRow;
     _key.stringValue=_editingRow<0?@"":phraseString(_saved[_editingRow].shortcut);
+    _asCandidate.state=_editingRow>=0 && _saved[_editingRow].asCandidate;
     _text.string=_editingRow<0?@"":phraseString(_saved[_editingRow].text); [_text.undoManager removeAllActions];
     _dirty=NO;
     _loading=NO; [self refreshControls];
 }
 - (void)refreshControls {
     BOOL selected=_editingRow>=0;
+    _asCandidate.enabled=_enabled && candidateAllowed(_text.string);
     _table.enabled=_enabled; _key.enabled=_enabled; _text.editable=_enabled;
     _submit.title=selected?@"保存修改":@"添加短语";
     _submit.enabled=_enabled && _dirty && (selected || _saved.size()<1024);
@@ -214,13 +231,16 @@ static BOOL phraseEditingKey(NSTextView *editor,NSEvent *event) {
         if(!selected && _saved.size()>=1024) _notice.stringValue=@"已达到 1024 条上限；可选择现有条目修改或删除。";
     }
 }
+- (void)placementChanged:(id)sender { (void)sender; [self edited]; }
 - (void)edited {
     if(_loading) return;
     // Drafts live only in the two editors. Table rows always come from the
     // committed C++ strings, never from NSTextView's mutable text storage.
+    if(!_text.hasMarkedText && !candidateAllowed(_text.string)) _asCandidate.state=NSControlStateValueOff;
     _dirty=_editingRow<0?(_key.stringValue.length || _text.string.length):
         ![_key.stringValue isEqual:phraseString(_saved[_editingRow].shortcut)] ||
-        ![_text.string isEqual:phraseString(_saved[_editingRow].text)];
+        ![_text.string isEqual:phraseString(_saved[_editingRow].text)] ||
+        (_asCandidate.state==NSControlStateValueOn)!=_saved[_editingRow].asCandidate;
     [self refreshControls];
 }
 - (void)controlTextDidChange:(NSNotification *)notification { (void)notification; [self edited]; }
@@ -247,7 +267,8 @@ static BOOL phraseEditingKey(NSTextView *editor,NSEvent *event) {
     }
     BOOL adding=_editingRow<0;
     if(adding && _saved.size()>=1024) { _notice.stringValue=@"已达到 1024 条上限。"; return NO; }
-    auto next=_saved; cassotis::CustomPhrase phrase{key.UTF8String,text.UTF8String};
+    auto next=_saved; cassotis::CustomPhrase phrase{key.UTF8String,text.UTF8String,
+        _asCandidate.state==NSControlStateValueOn && candidateAllowed(text)};
     if(adding) next.push_back(phrase); else next[_editingRow]=phrase;
     if(![self saveList:next selectingRow:_editingRow]) return NO;
     if(adding) {

@@ -22,6 +22,7 @@ type
         FSurroundingReported: Boolean;
         FCursorOffset: Integer;
         FComposition: string;
+        FPreeditCaret: Integer;
         FQuickInputExplicitEntry: Boolean;
         FCandidates: TncCandidateList;
         FSelectedIndex: Integer;
@@ -71,6 +72,7 @@ type
         property SurroundingReported: Boolean read FSurroundingReported;
         property SurroundingText: string read FSurroundingText;
         property CursorOffset: Integer read FCursorOffset;
+        property PreeditCaret: Integer read FPreeditCaret write FPreeditCaret;
         property Composition: string read FComposition;
         property QuickInputExplicitEntry: Boolean read FQuickInputExplicitEntry write FQuickInputExplicitEntry;
         property Candidates: TncCandidateList read FCandidates;
@@ -149,6 +151,7 @@ begin
     LongCompletionPending := False;
     OneKeyRerankPending := False;
     FComposition := '';
+    FPreeditCaret := -1;
     FRawInputCandidate := '';
     FRawInputSelected := False;
     FQuickInputExplicitEntry := False;

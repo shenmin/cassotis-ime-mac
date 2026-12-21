@@ -60,8 +60,10 @@ type
     TncFuzzyPinyinRules = set of TncFuzzyPinyinRule;
 
     // cs_wubi: an entry of the Wubi 86 code table (the Wubi/pinyin mixed
-    // scheme); it commits as typed and teaches nothing.
-    TncCandidateSource = (cs_rule, cs_user, cs_quick_input, cs_wubi);
+    // scheme); it commits as typed and teaches nothing. cs_emoji: an emoji
+    // after its word (nc_emoji), the same; the window draws it in colour.
+    TncCandidateSource = (cs_rule, cs_user, cs_quick_input, cs_wubi, cs_emoji,
+        cs_custom_phrase);
     TncCandidateDisplayKind = (cdk_default, cdk_lm_compound, cdk_sentence_prefix);
     TncInputMode = (im_chinese, im_english);
     TncDictionaryVariant = (dv_simplified, dv_traditional);
@@ -117,6 +119,7 @@ type
     TncCustomPhrase = record
         shortcut: string;
         text: string;
+        as_candidate: Boolean;
     end;
     TncCustomPhraseList = TArray<TncCustomPhrase>;
 
@@ -144,6 +147,8 @@ type
         wubi_mixed: Boolean;
         wubi_context_order: Boolean;
         tab_memory: Boolean;
+        emoji_candidates: Boolean;
+        shuangpin_full_pinyin: Boolean;
     end;
 
     TncEngineConfig = record
@@ -179,6 +184,8 @@ type
         wubi_mixed: Boolean;
         wubi_context_order: Boolean;
         tab_memory: Boolean;
+        emoji_candidates: Boolean;
+        shuangpin_full_pinyin: Boolean;
     end;
 
     TncCandidate = record
@@ -386,6 +393,7 @@ type
         is_release: Boolean;
         is_repeat: Boolean;
         timestamp_ms: QWord;
+        document_typed_text: string; // Bounded IMK passthrough since the last key.
         punctuation_preceding_char: Word; // Directly typed digit, valid for this key only.
     end;
 
@@ -401,6 +409,7 @@ type
         candidate_vertical: Boolean;
         commit_text: string;
         preedit_text: string;
+        preedit_caret: Integer;
         preedit_warnings: TncPreeditWarningSpans;
         query_text: string;
         candidates: TncCandidateList;
@@ -530,6 +539,7 @@ begin
     value.debug_context_reported := False;
     value.query_text := '';
     SetLength(value.candidates, 0);
+    value.preedit_caret := -1;
     value.selected_index := -1;
     value.page_index := 0;
     value.page_count := 0;
@@ -552,6 +562,7 @@ begin
     value.pinyin_scheme := pis_full_pinyin;
     value.wubi_context_order := True;
     value.tab_memory := True;
+    value.emoji_candidates := True;
     value.fuzzy_pinyin_enabled := False;
     value.fuzzy_pinyin_rules := [];
     value.full_width_mode := False;
@@ -637,6 +648,8 @@ begin
         (left_value.wubi_mixed = right_value.wubi_mixed) and
         (left_value.wubi_context_order = right_value.wubi_context_order) and
         (left_value.tab_memory = right_value.tab_memory) and
+        (left_value.shuangpin_full_pinyin = right_value.shuangpin_full_pinyin) and
+        (left_value.emoji_candidates = right_value.emoji_candidates) and
         (left_value.fuzzy_pinyin_enabled =
         right_value.fuzzy_pinyin_enabled) and
         (left_value.fuzzy_pinyin_rules = right_value.fuzzy_pinyin_rules) and

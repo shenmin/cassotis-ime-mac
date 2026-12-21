@@ -1,6 +1,8 @@
 # Compatibility
 
-Version 2.11.0 (build 12) targets Apple silicon Macs running macOS 14 or later. The build environment is macOS 27.2.1 on an Apple M2 Pro with Xcode 27.2 and Free Pascal 3.2.2.
+Version 2.12.0 (build 13) targets Apple silicon Macs running macOS 14 or later. The build environment is macOS 27.2.1 on an Apple M2 Pro with Xcode 27.2 and Free Pascal 3.2.2.
+
+Emoji candidates use Apple Color Emoji. macOS 14.0–14.3 uses mappings up to Emoji 15.0. macOS 14.4 and later use mappings up to Emoji 15.1. Control + Left or Right can be reserved by Mission Control. macOS must deliver the shortcut to Cassotis for per-letter navigation to work.
 
 Version 2.11.0 passed 1,217 core tests, 400 independent character-model score checks and three matching 500-case candidate traces. Coverage includes literal addresses, contextual Tab predictions, word-only acceptance, separate learning dictionaries, and simplified and traditional single-syllable paging. All five Pinyin benchmark results are in [BENCHMARK.md](BENCHMARK.md).
 

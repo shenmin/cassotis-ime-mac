@@ -104,12 +104,13 @@ NSRect CassotisPanelFrameAtCaret(NSRect caret, NSSize size, NSRect visible) {
 - (void)showResult:(const cassotis::Result &)r client:(id)client {
     if(_trackingMenu) return;
     ++_revision;
-    if(r.preedit.empty() || (r.candidates.empty() && r.rawInput.empty() && r.completion.empty() && r.warnings.empty())) { [self orderOut:nil]; return; }
+    if(r.preedit.empty() || (r.candidates.empty() && r.rawInput.empty() && r.completion.empty() && r.warnings.empty() && r.preeditCaret<0)) { [self orderOut:nil]; return; }
     NSRect caret=NSMakeRect(NSEvent.mouseLocation.x,NSEvent.mouseLocation.y,1,20);
     CassotisClientCaretRect(client,&caret);
     NSString *preedit=[NSString stringWithUTF8String:r.preedit.c_str()];
     NSRect end=caret;
-    BOOL hasEnd=clientRect(client,preedit.length,&end);
+    NSUInteger insertion=r.preeditCaret>=0?MIN(preedit.length,NSUInteger(r.preeditCaret)):preedit.length;
+    BOOL hasEnd=clientRect(client,insertion,&end);
     if(CassotisCandidateAtInputStartEnabled()) {
         // Some hosts (including Terminal) return the current caret for every
         // inline index. Keep the position captured before inserting marked

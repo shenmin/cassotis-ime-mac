@@ -42,6 +42,7 @@ enum class LeftContextSource : uint8_t { None, Segment, Document, Session };
 struct Result {
     bool handled = false, pending = false, vertical = false;
     int32_t selected = -1, page = 0, pages = 0;
+    int32_t preeditCaret = -1; // UTF-16 units in the displayed preedit.
     std::string commit, preedit, query, completion, firstCandidateWubiCode;
     std::string selectionKeys = "123456789", rawInput;
     bool rawSelected = false;
@@ -59,18 +60,20 @@ struct Key {
     uint32_t modifiers = 0, scan = 0;
     bool release = false, repeat = false;
     uint64_t timestamp = 0;
-    std::string text;
+    std::string text, documentTypedText;
 };
 struct Shortcut { uint16_t key = 0; uint8_t modifiers = 0; bool disabled = false; };
 struct UserWordImportResult { uint32_t entries = 0, imported = 0; };
 UserWordImportResult decodeUserWordImportResult(const Bytes &data);
-struct CustomPhrase { std::string shortcut, text; };
+struct CustomPhrase { std::string shortcut, text; bool asCandidate = false; };
+bool candidatePhraseAllowed(const std::string &text);
 struct State {
     uint8_t mode = 0, dictionary = 0, scheme = 0, flags = 34;
     uint32_t fuzzy = 0;
     std::string punctuationASCII = "-#*+_=`~[]<>|@";
     bool autoEnglish = true;
     bool wubiMixed = false, wubiContextOrder = true, tabMemory = true;
+    bool emojiCandidates = true, shuangpinFullPinyin = false;
     bool includesCustomPhrases = true;
     std::vector<CustomPhrase> customPhrases;
     uint8_t pageKeys = 0, completionKey = 0, pageSize = 5;
@@ -94,7 +97,7 @@ class EngineClient {
     int fd_ = -1;
     uint64_t request_ = 0, generation_ = 0;
     UserWordImportResult wordFileOperation(uint16_t type, const std::string &path, int timeoutMs);
-    Bytes transact(uint16_t type, const Bytes &payload, int timeoutMs = 1000);
+    Bytes transact(uint16_t type, const Bytes &payload, int timeoutMs = 1000, bool keepGeneration = false);
 public:
     ~EngineClient() { disconnect(); }
     EngineClient() = default;
@@ -106,7 +109,7 @@ public:
     void active(bool value);
     void reset();
     void surrounding(const std::string &text, int32_t cursor, bool reported = true);
-    Result key(const Key &value);
+    Result key(const Key &value, bool cursorOnly = false);
     Result poll();
     Result removeCandidate(int32_t index, const std::string &query, const Candidate &expected);
     Result candidateAction(uint64_t revision, int32_t page, int32_t index, bool remove,

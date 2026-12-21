@@ -283,6 +283,11 @@ begin
                     end;
                     if (request.payload[0] < 9) or not Odd(request.payload[0]) then
                         engine_state.custom_phrases := previous_state.custom_phrases;
+                    if request.payload[0] < 20 then
+                    begin
+                        engine_state.emoji_candidates := previous_state.emoji_candidates;
+                        engine_state.shuangpin_full_pinyin := previous_state.shuangpin_full_pinyin;
+                    end;
                     if request.payload[0] < 18 then
                         engine_state.tab_memory := previous_state.tab_memory;
                     if request.payload[0] < 16 then

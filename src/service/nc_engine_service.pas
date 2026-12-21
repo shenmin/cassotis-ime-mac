@@ -251,6 +251,8 @@ begin
     config.wubi_mixed := state.wubi_mixed;
     config.wubi_context_order := state.wubi_context_order;
     config.tab_memory := state.tab_memory;
+    config.emoji_candidates := state.emoji_candidates;
+    config.shuangpin_full_pinyin := state.shuangpin_full_pinyin;
     config.fuzzy_pinyin_enabled := state.fuzzy_pinyin_enabled;
     config.fuzzy_pinyin_rules := state.fuzzy_pinyin_rules;
     config.full_width_mode := state.full_width_mode;
@@ -282,6 +284,8 @@ begin
         (old_state.wubi_mixed <> new_state.wubi_mixed) or
         (old_state.wubi_context_order <> new_state.wubi_context_order) or
         (old_state.tab_memory <> new_state.tab_memory) or
+        (old_state.emoji_candidates <> new_state.emoji_candidates) or
+        (old_state.shuangpin_full_pinyin <> new_state.shuangpin_full_pinyin) or
         (old_state.fuzzy_pinyin_enabled <>
         new_state.fuzzy_pinyin_enabled) or
         (old_state.fuzzy_pinyin_rules <> new_state.fuzzy_pinyin_rules) or
@@ -344,6 +348,8 @@ begin
     next_state.wubi_mixed := engine_config.wubi_mixed;
     next_state.wubi_context_order := engine_config.wubi_context_order;
     next_state.tab_memory := engine_config.tab_memory;
+    next_state.emoji_candidates := engine_config.emoji_candidates;
+    next_state.shuangpin_full_pinyin := engine_config.shuangpin_full_pinyin;
     next_state.fuzzy_pinyin_enabled := engine_config.fuzzy_pinyin_enabled;
     next_state.fuzzy_pinyin_rules := engine_config.fuzzy_pinyin_rules;
     next_state.full_width_mode := engine_config.full_width_mode;
@@ -523,6 +529,14 @@ begin
             Break;
         end;
     end;
+    // Only raw offsets can be replayed. Double-pinyin rendering is many-to-one.
+    if (context.PreeditCaret >= 0) and (context.PreeditCaret < FEngine.preedit_caret) then
+    begin
+        key_state := Default(TncKeyState);
+        key_state.ctrl_down := True;
+        for index := FEngine.preedit_caret downto context.PreeditCaret + 1 do
+            if not FEngine.process_key(VK_LEFT, key_state) then Break;
+    end;
     FLoadedContextId := context.Id;
     SyncContext(context);
 end;
@@ -565,6 +579,7 @@ begin
         FEngine.candidate_paging_expanded);
     FEngine.set_candidate_paging_expanded(context.Viewport.expanded);
     context.SetComposition(FEngine.get_composition_text);
+    context.PreeditCaret := FEngine.preedit_caret;
     context.SetCandidates(candidates);
     context.SetRawInput(FEngine.raw_input_candidate, FEngine.raw_input_selected);
     context.SelectCandidate(FEngine.get_selected_index);
@@ -577,7 +592,7 @@ procedure TncEngineService.PopulateResult(const context: TncEngineContext;
     var engine_result: TncEngineResult);
 var
     spans: TncPinyinDiagnosticSpans;
-    raw: string;
+    raw, display_text: string;
     pages: TncCandidatePages;
     index, offset: Integer;
 begin
@@ -585,16 +600,21 @@ begin
         Exit;
     SyncContext(context);
     engine_result.preedit_text := FEngine.get_preedit_text;
+    engine_result.preedit_caret := -1;
     engine_result.preedit_warnings := nil;
     if FEngine.config.input_mode = im_chinese then
     begin
         raw := FEngine.get_composition_text;
-        spans := FInputDiagnostics.check(raw, FEngine.config.pinyin_input_scheme,
+        spans := FInputDiagnostics.prepare(raw, FEngine.config.pinyin_input_scheme,
             FEngine.quick_input_active or (FEngine.raw_input_candidate <> '') or
-            (FConfig.wubi_mixed and nc_is_wubi_code_text(raw)));
+            (FConfig.wubi_mixed and nc_is_wubi_code_text(raw)),
+            FConfig.shuangpin_full_pinyin, display_text);
         offset := Length(engine_result.preedit_text) - Length(raw);
         if offset >= 0 then
         begin
+            engine_result.preedit_text := Copy(engine_result.preedit_text, 1, offset) + display_text;
+            if FEngine.preedit_caret >= 0 then
+                engine_result.preedit_caret := offset + FInputDiagnostics.display_caret(FEngine.preedit_caret);
             SetLength(engine_result.preedit_warnings, Length(spans));
             for index := 0 to High(spans) do
             begin
@@ -837,7 +857,8 @@ begin
     if Length(state.custom_phrases) > c_custom_phrase_max_count then Exit(False);
     for phrase in state.custom_phrases do
         if (nc_custom_phrase_key(phrase.shortcut) <> phrase.shortcut) or
-            (phrase.shortcut = '') or not nc_custom_phrase_text_valid(phrase.text) then Exit(False);
+            (phrase.shortcut = '') or not nc_custom_phrase_text_valid(phrase.text) or
+            (phrase.as_candidate and not nc_custom_phrase_candidate_allowed(phrase.text)) then Exit(False);
     if (state.candidate_page_size < c_min_candidate_page_size) or
         (state.candidate_page_size > c_max_candidate_page_size) then
         Exit(False);
@@ -857,6 +878,8 @@ begin
         (state.wubi_mixed <> FState.wubi_mixed) or
         (state.wubi_context_order <> FState.wubi_context_order) or
         (state.tab_memory <> FState.tab_memory) or
+        (state.emoji_candidates <> FState.emoji_candidates) or
+        (state.shuangpin_full_pinyin <> FState.shuangpin_full_pinyin) or
         (state.fuzzy_pinyin_enabled <> FState.fuzzy_pinyin_enabled) or
         (state.fuzzy_pinyin_rules <> FState.fuzzy_pinyin_rules);
     previous_state := FState;
@@ -972,6 +995,7 @@ var
     raw_key_state: TncKeyState;
     raw_commit_text: string;
     engine_commit_text: string;
+    moving_caret: Boolean;
 begin
     nc_initialize_engine_result(Result);
     Result.error_code := PrepareContext(context_id, generation_id, context);
@@ -1082,6 +1106,8 @@ begin
     end;
 
     try
+        if (key_event.document_typed_text <> '') and (context.Composition = '') then
+            FEngine.note_document_typed_text(key_event.document_typed_text);
         FEngine.set_punctuation_preceding_char(Char(key_event.punctuation_preceding_char));
         raw_commit_text := '';
         // Caps Lock reports a lock-state transition, not a modifier release.
@@ -1114,6 +1140,12 @@ begin
             context.QuickInputExplicitEntry := key_state.shift_down and
                 not key_state.caps_lock and
                 ((key_code = Ord('U')) or (key_code = Ord('I')) or (key_code = Ord('V')));
+        // The client retains the generation for cursor-only navigation.
+        // Preserve an in-flight answer and never enqueue a second request.
+        moving_caret := (FEngine.preedit_caret >= 0) and not shortcut_matched and
+            not key_state.shift_down and not key_state.alt_down and
+            ((key_code in [VK_LEFT, VK_RIGHT]) or
+             (not key_state.ctrl_down and (key_code in [VK_HOME, VK_END])));
         Result.handled := FEngine.process_key(key_code, key_state);
         if Result.handled then
         begin
@@ -1126,8 +1158,11 @@ begin
         end;
         SyncStateFromEngine;
         PopulateResult(context, Result);
-        context.OneKeyRerankPending := QueueOneKeyRerank(context);
-        context.LongCompletionPending := not context.OneKeyRerankPending and QueueLongNeuralCompletion(context);
+        if not moving_caret then
+        begin
+            context.OneKeyRerankPending := QueueOneKeyRerank(context);
+            context.LongCompletionPending := not context.OneKeyRerankPending and QueueLongNeuralCompletion(context);
+        end;
         Result.async_pending := context.LongCompletionPending or context.OneKeyRerankPending;
     except
         on exception_value: Exception do

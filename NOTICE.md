@@ -21,3 +21,11 @@ The benchmark text is from the developer's own novel, *Elegance in Timelessness*
 ## Wubi 86 code table
 
 The Wubi/Pinyin scheme uses a separate table built by Cassotis Lexicon from SUN Haifeng’s Wubi 86 tables. These tables use the BSD 3-Clause License. The application includes the notice in `Contents/Resources/licenses/Wubi-Haifeng.txt`. [Source tables](https://github.com/mike-fabian/ibus-table-chinese/tree/e0dd8bfdff9e0d2194c8e57f1ded606fb53e29c1/tables/wubi-haifeng) · [License](third_party/wubi_haifeng/LICENSE)
+
+## Stroke and component input
+
+The simplified stroke data adapts Wiktionary contributions under CC BY-SA 4.0. Traditional stroke data comes from CNS11643 under the Open Government Data License, version 1.0. The component data adapts kfcd/chaizi under CC BY 3.0. The app includes [attribution and modifications](third_party/shape_input/NOTICE.txt) and the [component license](third_party/shape_input/CHAIZI-LICENSE.txt) in `Contents/Resources/licenses/shape_input/`.
+
+## Emoji suggestions
+
+The simplified and traditional mappings use Unicode CLDR release 49 annotations and emoji data. See the [data notice](third_party/emoji/NOTICE.txt) and the [Unicode License v3](third_party/emoji/UNICODE-LICENSE.txt). Both files ship in `Contents/Resources/licenses/emoji/`.

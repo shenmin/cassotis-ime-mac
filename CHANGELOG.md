@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.12.0 (build 13, 2026-12-21)
+
+- Type unfamiliar characters by stroke order or by the pronunciation of their parts. Try `uhs` for 十 and `uniuniuniu` for 犇. The new entries in the U menu explain both methods.
+- Move within uncommitted Pinyin by syllable with Left and Right, or by letter with Control + Left and Right. Shift + Left and Right select candidates. Double Pinyin can show full syllables while Return still commits the original keys.
+- Show up to two emoji per page alongside matching words. Disable them in General. Mark a single-line custom phrase of up to four characters as the first candidate to accept it with Space.
+- Rank short words by dictionary weight when no preceding text is available. Use up to 64 preceding characters in the current sentence for sentence ranking and correction. Offer an alternate sentence for close corrections and reduce interference between unrelated candidates.
+- Keep recent direct input as context in clients that cannot supply surrounding text. Clear this fallback on navigation, paste and undo. Fix rhotic syllable checks and Chinese font name lookup for LXGW WenKai.
+- Update both dictionaries and the five auxiliary tables to Cassotis Lexicon v2.12.0.
+
 ## 2.11.0 (build 12, 2026-12-04)
 
 - Use up to 128 characters of document context for Tab predictions, including incomplete and extendable syllables. Shift + the completion key accepts the first word. The Keys page can disable learning of recurring continuations. A combination typed only once stays in memory.

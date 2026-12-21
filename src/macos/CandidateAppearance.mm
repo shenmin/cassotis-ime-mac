@@ -226,41 +226,65 @@ static NSString *displayComment(const std::string &raw) {
     NSCharacterSet *pinyin=[NSCharacterSet characterSetWithCharactersInString:@"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'"];
     return [comment rangeOfCharacterFromSet:pinyin.invertedSet].location==NSNotFound?@"":comment;
 }
-static NSTextField *pinyinWarning(const cassotis::Result &r, NSFont *font, NSColor *muted) {
+// Keep the marked-text diagnostics visible even in clients that discard
+// IMK attributes. Scroll the text under the caret within the existing footer.
+@interface CassotisPreeditField : NSTextField
+@property(nonatomic) NSUInteger insertion;
+@property(nonatomic, strong) NSColor *caretColor;
+@end
+@implementation CassotisPreeditField
+- (NSSize)intrinsicContentSize {
+    NSSize size=self.attributedStringValue.size;
+    return NSMakeSize(ceil(size.width)+5,ceil(size.height)+2);
+}
+- (void)drawRect:(NSRect)dirty {
+    (void)dirty;
+    NSAttributedString *value=self.attributedStringValue;
+    BOOL valid=self.insertion<=value.length;
+    if(!valid) { [super drawRect:dirty]; return; }
+    CGFloat x=ceil([value attributedSubstringFromRange:NSMakeRange(0,self.insertion)].size.width);
+    CGFloat width=NSWidth(self.bounds),height=NSHeight(self.bounds);
+    CGFloat scroll=MIN(MAX(0,ceil(value.size.width)+4-width),MAX(0,x+MIN(24,width/3)-width));
+    CGFloat origin=1-scroll;
+    [NSGraphicsContext saveGraphicsState];
+    NSRectClip(self.bounds);
+    [value drawAtPoint:NSMakePoint(origin,floor((height-value.size.height)/2))];
+    [self.caretColor setFill];
+    NSRectFill(NSMakeRect(MIN(width-1,MAX(0,round(origin+x))),1,1,MAX(1,height-2)));
+    [NSGraphicsContext restoreGraphicsState];
+}
+@end
+
+static NSTextField *preeditField(const cassotis::Result &r, NSFont *font, NSColor *muted, NSColor *caret) {
     NSString *raw=str(r.preedit);
-    NSRange excerpt=NSMakeRange(NSNotFound,0);
+    if(!raw.length || (r.preeditCaret<0 && r.warnings.empty())) return nil;
+    BOOL warning=!r.warnings.empty();
+    NSString *prefix=warning?@"拼音  ":@"";
+    NSMutableAttributedString *value=[[NSMutableAttributedString alloc] initWithString:[prefix stringByAppendingString:raw]
+        attributes:@{NSFontAttributeName:font,NSForegroundColorAttributeName:muted,
+            NSLigatureAttributeName:@0,NSKernAttributeName:@0}];
     for(const auto &span:r.warnings) {
         if(span.start>raw.length || span.length==0 || span.length>raw.length-span.start) continue;
-        NSUInteger start=span.start>10?span.start-10:0;
-        NSUInteger end=MIN(raw.length,span.start+MIN(NSUInteger(span.length),NSUInteger(24))+10);
-        excerpt=[raw rangeOfComposedCharacterSequencesForRange:NSMakeRange(start,end-start)]; break;
-    }
-    if(excerpt.location==NSNotFound) return nil;
-    // Some IMK clients replace marked-text colors with their own styles. Keep
-    // the diagnostic visible in the existing footer without changing its height.
-    NSString *prefix=excerpt.location?@"拼音  …":@"拼音  ";
-    NSString *text=[prefix stringByAppendingString:[raw substringWithRange:excerpt]];
-    if(NSMaxRange(excerpt)<raw.length) text=[text stringByAppendingString:@"…"];
-    NSMutableAttributedString *value=[[NSMutableAttributedString alloc] initWithString:text
-        attributes:@{NSFontAttributeName:font,NSForegroundColorAttributeName:muted}];
-    for(const auto &span:r.warnings) {
-        if(span.start>raw.length || span.length==0 || span.length>raw.length-span.start) continue;
-        NSRange visible=NSIntersectionRange(excerpt,NSMakeRange(span.start,span.length));
-        if(visible.length) [value addAttributes:@{NSForegroundColorAttributeName:NSColor.systemRedColor,
+        [value addAttributes:@{NSForegroundColorAttributeName:NSColor.systemRedColor,
             NSUnderlineStyleAttributeName:@(NSUnderlineStyleSingle)}
-            range:NSMakeRange(prefix.length+visible.location-excerpt.location,visible.length)];
+            range:NSMakeRange(prefix.length+span.start,span.length)];
     }
-    NSTextField *field=[NSTextField labelWithAttributedString:value];
+    CassotisPreeditField *field=[[CassotisPreeditField alloc] init];
+    field.editable=NO; field.selectable=NO; field.bezeled=NO; field.drawsBackground=NO;
     field.maximumNumberOfLines=1; field.lineBreakMode=NSLineBreakByTruncatingTail;
     field.cell.usesSingleLineMode=YES; field.cell.wraps=NO;
-    field.accessibilityIdentifier=@"candidate-pinyin-warning";
-    field.accessibilityLabel=@"拼音输入有误"; field.toolTip=raw;
+    field.attributedStringValue=value;
+    field.insertion=r.preeditCaret<0?NSNotFound:prefix.length+MIN(raw.length,NSUInteger(r.preeditCaret));
+    field.caretColor=caret;
+    field.accessibilityIdentifier=warning?@"candidate-pinyin-warning":@"candidate-preedit";
+    field.accessibilityLabel=warning?@"拼音输入有误":@"待上屏拼音"; field.toolTip=raw;
     return field;
 }
 NSView *CassotisCandidateView(const cassotis::Result &r, CGFloat size, NSString *family,
     NSInteger theme, CGFloat maximumWidth, NSAppearance *appearance,
     id target, SEL selection, SEL deletion, NSUInteger revision, uint8_t completionKey) {
     auto colors=CassotisColors(theme,appearance);
+    if([family isEqual:@"霞鹜文楷"] || [family isEqual:@"霞鶩文楷"]) family=@"LXGW WenKai";
     NSFont *font=family.length?[NSFontManager.sharedFontManager fontWithFamily:family traits:0 weight:5 size:size]:nil;
     if(!font) font=[NSFont systemFontOfSize:size];
     CassotisCandidateContent *background=[[CassotisCandidateContent alloc] init];
@@ -315,10 +339,19 @@ NSView *CassotisCandidateView(const cassotis::Result &r, CGFloat size, NSString 
             [NSString stringWithFormat:@"%c  ",r.selectionKeys[i]]:@"";
         NSColor *color=c.source==1?(selected?colors.selectedUser:colors.user):
             c.kind==1?(selected?colors.selectedCompound:colors.compound):(selected?colors.selectedText:colors.text);
-        NSString *suffix=c.source==3?str(c.comment):displayComment(c.comment);
+        // Quick-input readings and Wubi codes are meaningful annotations.
+        NSString *suffix=(c.source==2 || c.source==3)?str(c.comment):displayComment(c.comment);
         if(row.page==0 && i==0 && !r.firstCandidateWubiCode.empty()) suffix=str(r.firstCandidateWubiCode);
         CassotisCandidateButton *button=candidateButton(prefix,str(c.text),suffix,
             font,color,selected?colors.selectedWeight:colors.weight,selected,colors,!active);
+        if(c.source==4) {
+            NSFont *emoji=[NSFont fontWithName:@"Apple Color Emoji" size:font.pointSize];
+            if(emoji) {
+                NSMutableAttributedString *title=[button.attributedTitle mutableCopy];
+                [title addAttribute:NSFontAttributeName value:emoji range:NSMakeRange(prefix.length,str(c.text).length)];
+                button.attributedTitle=title;
+            }
+        }
         button.tag=tag; button.target=target; button.action=selection;
         button.accessibilityLabel=[NSString stringWithFormat:@"候选 %ld，%@",(long)i+1,str(c.text)];
         button.accessibilityIdentifier=active?[NSString stringWithFormat:@"candidate-%ld",(long)i]:
@@ -367,7 +400,7 @@ NSView *CassotisCandidateView(const cassotis::Result &r, CGFloat size, NSString 
     completion.enabled=!r.completion.empty(); completion.accessibilityIdentifier=@"candidate-completion";
     completion.accessibilityLabel=r.completion.empty()?@"暂无补全":[@"补全，" stringByAppendingString:completionPreview];
     [footer addSubview:completion]; background.completion=completion;
-    NSTextField *warning=pinyinWarning(r,font,colors.muted);
+    NSTextField *warning=preeditField(r,font,colors.muted,colors.text);
     if(warning) { [footer addSubview:warning]; background.warning=warning; }
     NSString *logoPath=[NSBundle.mainBundle pathForResource:@"Cassotis" ofType:@"png"]?:@"resources/Cassotis.png";
     NSImage *logo=[[NSImage alloc] initWithContentsOfFile:logoPath];

@@ -26,6 +26,7 @@ FOUNDATION_EXPORT void CassotisInputSourceDidChange(void);
 // switch paths that run without an active input session.
 FOUNDATION_EXPORT void CassotisRememberInputModeForFrontmostApplication(uint8_t mode);
 cassotis::Key CassotisTranslateKey(NSEvent *event, BOOL release);
+void CassotisNotePassthrough(std::string &delta, const cassotis::Key &key);
 uint16_t CassotisShortcutKey(const cassotis::Key &key);
 // System-wide counts and latest times of key and mouse-button presses (inputs)
 // and of modifier changes. Times are in system uptime, like NSEvent timestamps.

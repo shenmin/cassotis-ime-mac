@@ -29,16 +29,19 @@ def main():
     generated = args.lexicon.resolve() / 'data/generated'
     output = ROOT / 'build/dictionaries'
     output.mkdir(parents=True, exist_ok=True)
-    # The mixed scheme opens the Wubi table separately from either SQLite database.
-    wubi = generated / 'wubi86_table.txt'
-    with tempfile.TemporaryDirectory(prefix='wubi-', dir=output) as directory:
-        staged = Path(directory) / wubi.name
-        shutil.copyfile(wubi, staged)
-        with (ROOT / 'data/lexicon-inputs.json').open() as manifest:
-            expected = json.load(manifest)['source_sha256']['data/generated/wubi86_table.txt']
-        if digest(staged) != expected:
-            raise SystemExit('The Wubi 86 table differs from the selected lexicon release')
-        os.replace(staged, output / wubi.name)
+    # Verify all auxiliary tables before publishing any of them.
+    tables = ('wubi86_table.txt', 'shape_input_sc.txt', 'shape_input_tc.txt',
+              'emoji_sc.txt', 'emoji_tc.txt')
+    with (ROOT / 'data/lexicon-inputs.json').open() as manifest:
+        expected = json.load(manifest)['source_sha256']
+    with tempfile.TemporaryDirectory(prefix='tables-', dir=output) as directory:
+        for name in tables:
+            staged = Path(directory) / name
+            shutil.copyfile(generated / name, staged)
+            if digest(staged) != expected['data/generated/' + name]:
+                raise SystemExit(f'{name} differs from the selected lexicon release')
+        for name in tables:
+            os.replace(Path(directory) / name, output / name)
     modes = [('unihan', 'base'), ('clean', 'base'),
              ('query_path_prior', 'query_path'), ('lm_transition', 'lm_transition'),
              ('transition_completion', 'transition_completion'),
