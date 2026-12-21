@@ -29,7 +29,9 @@
 
 Cassotis IME macOS 版（言泉輸入法 macOS 版）是一款面向 Apple 晶片 Mac 的實驗性中文拼音輸入法。原生 InputMethodKit / AppKit 前端透過跨處理程序通訊連接 Free Pascal 撰寫的獨立引擎處理程序；核心引擎移植自 [Cassotis IME Windows 版](https://github.com/shenmin/cassotis-ime)，基礎詞庫由 [Cassotis Lexicon](https://github.com/shenmin/cassotis-lexicon) 建置。候選排序由本專案訓練的字元級語言模型驅動，全程在本機 CPU 上執行。無廣告、不綑綁其他軟體，也不上傳任何輸入內容，詞庫、設定與使用者學習資料均儲存在本機。
 
-目前正式版為 macOS 2.12.0（build 13），對標 Cassotis IME 與 Cassotis Lexicon v2.12.0，支援搭載 Apple 晶片、執行 macOS 14 及以上的裝置。下載 [v2.12.0 安裝套件](https://github.com/shenmin/cassotis-ime-mac/releases/download/v2.12.0/cassotis-ime-macos-2.12.0-arm64-installer-signed.dmg)，或查看[更新說明](https://github.com/shenmin/cassotis-ime-mac/releases/tag/v2.12.0)；產品概覽請見[官網](https://www.yanquan.org/mac)，已驗證環境與已知限制請見 [COMPATIBILITY.md](COMPATIBILITY.md)，歷次版本演進請見下文[版本歷史](#版本歷史)。
+目前正式版為 macOS 2.12.0（build 14），對標 Cassotis IME 與 Cassotis Lexicon v2.12.0，支援搭載 Apple 晶片、執行 macOS 14 及以上的裝置。下載 [v2.12.0 安裝套件](https://github.com/shenmin/cassotis-ime-mac/releases/download/v2.12.0/cassotis-ime-macos-2.12.0-arm64-installer-signed.dmg)，或查看[更新說明](https://github.com/shenmin/cassotis-ime-mac/releases/tag/v2.12.0)；產品概覽請見[官網](https://www.yanquan.org/mac)，已驗證環境與已知限制請見 [COMPATIBILITY.md](COMPATIBILITY.md)，歷次版本演進請見下文[版本歷史](#版本歷史)。
+
+如果已下載過早期的 v2.12.0 安裝套件，請重新下載並覆蓋安裝。
 
 專案目前重點：
 - 與 Windows 版保持版本同步，並在同一套基準測試集上核驗排序結果；
@@ -308,7 +310,7 @@ macOS 版的語言模型與緊湊排序元件與 Cassotis IME Windows v2.12.0 �
 
 **v2.7.0（build 8，Windows v2.7.0）：日常對話適配與全模式涵蓋。** 語言模型增量融合日常對話語料並重訓全部 6 個 GBDT 決策模型，無上下文時保護日常口語高頻首選；詞庫外短語組句與長句修正擴展至繁體及雙拼模式，新增帶上下文單字模型排序、長句二輪修正複查與智慧 ABC 雙拼。
 
-**v2.12.0（build 13）。** 新增筆畫與拆字、原地編輯拼音、Emoji 候選和短自訂短語首選。
+**v2.12.0（build 14）。** 新增筆畫與拆字、原地編輯拼音、Emoji 候選和短自訂短語首選。修正 Spotlight 搜尋框看不到候選視窗的問題。內建詞庫已收錄的同讀音使用者詞不再顯示刪除按鈕。
 
 **v2.11.0（build 12）。** Tab 支援跨句、半音節和個人接法，新增逐詞送出、電子郵件與網址直輸及選單列中英文切換。
 

@@ -29,7 +29,9 @@
 
 Cassotis IME for macOS (言泉输入法 macOS 版) is an experimental Chinese Pinyin input method for Apple silicon Macs. A native InputMethodKit / AppKit frontend communicates over IPC with a standalone Free Pascal engine process ported from [Cassotis IME for Windows](https://github.com/shenmin/cassotis-ime), using dictionaries built from [Cassotis Lexicon](https://github.com/shenmin/cassotis-lexicon). Candidate ranking runs entirely on the local CPU, powered by an in-house character-level language model. There are no ads, bundled programs, or cloud uploads—dictionaries, settings, and learned words remain strictly on your Mac.
 
-Version 2.12.0 (build 13) aligns with Cassotis IME and Cassotis Lexicon v2.12.0 and requires Apple silicon running macOS 14 or later. Download the [v2.12.0 installer](https://github.com/shenmin/cassotis-ime-mac/releases/download/v2.12.0/cassotis-ime-macos-2.12.0-arm64-installer-signed.dmg); read its [release notes](https://github.com/shenmin/cassotis-ime-mac/releases/tag/v2.12.0). See the [website](https://www.yanquan.org/mac) for a product overview, [COMPATIBILITY.md](COMPATIBILITY.md) for tested environments and known limitations, and the [version history](#version-history) below for release milestones.
+Version 2.12.0 (build 14) aligns with Cassotis IME and Cassotis Lexicon v2.12.0 and requires Apple silicon running macOS 14 or later. Download the [v2.12.0 installer](https://github.com/shenmin/cassotis-ime-mac/releases/download/v2.12.0/cassotis-ime-macos-2.12.0-arm64-installer-signed.dmg); read its [release notes](https://github.com/shenmin/cassotis-ime-mac/releases/tag/v2.12.0). See the [website](https://www.yanquan.org/mac) for a product overview, [COMPATIBILITY.md](COMPATIBILITY.md) for tested environments and known limitations, and the [version history](#version-history) below for release milestones.
+
+If you downloaded the earlier v2.12.0 installer, download it again and install over your existing copy.
 
 Project goals:
 - keep the macOS engine synchronized with each Windows release and verify parity on shared benchmark suites,
@@ -308,7 +310,7 @@ Major milestones of the macOS port and its ranking architecture. The correspondi
 
 **v2.7.0 (build 8, Windows v2.7.0): conversational adaptation and full scheme coverage.** Continued language-model training on everyday dialogue data and refit all six GBDT decision models, protecting high-frequency conversational defaults when no context is present. Extended phrase generation and sentence repair to Traditional Chinese and Double Pinyin, added contextual neural ranking for single characters, enabled second-pass sentence repair, and added Zhineng ABC Double Pinyin.
 
-**v2.12.0 (build 13).** Stroke and component input, editable Pinyin, emoji candidates and first-choice custom phrases.
+**v2.12.0 (build 14).** Stroke and component input, editable Pinyin, emoji candidates and first-choice custom phrases. Candidates now appear above Spotlight. Learned words lose their delete button when the built-in dictionary includes the same word and reading.
 
 **v2.11.0 (build 12).** Contextual and mid-syllable Tab predictions, personal continuations, word-by-word acceptance, literal addresses and a clickable menu-bar mode indicator.
 

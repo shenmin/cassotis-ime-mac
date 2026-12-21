@@ -154,7 +154,6 @@ static NSArray<NSValue *> *caretAccessories(NSRect caret,pid_t clientPID) {
         styleMask:NSWindowStyleMaskBorderless|NSWindowStyleMaskNonactivatingPanel
         backing:NSBackingStoreBuffered defer:NO];
     if(self) {
-        self.level=NSPopUpMenuWindowLevel;
         self.floatingPanel=YES; self.hidesOnDeactivate=NO;
         self.collectionBehavior=NSWindowCollectionBehaviorCanJoinAllSpaces|
             NSWindowCollectionBehaviorFullScreenAuxiliary|NSWindowCollectionBehaviorIgnoresCycle;
@@ -194,6 +193,7 @@ static NSArray<NSValue *> *caretAccessories(NSRect caret,pid_t clientPID) {
     NSUInteger revision=_revision;
     NSRect caret;
     if(mode>2 || IsSecureEventInputEnabled() || !CassotisClientCaretRect(client,&caret)) return NO;
+    NSWindowLevel level=CassotisClientPanelLevel(client);
     // The IMK client call can reenter activation or input handling. Do not
     // resurrect a cancelled hint or overwrite a newer mode when it returns.
     if(revision!=_revision) return NO;
@@ -215,6 +215,7 @@ static NSArray<NSValue *> *caretAccessories(NSRect caret,pid_t clientPID) {
     view.symbol.accessibilityLabel=view.accessibilityValue;
     self.accessibilityLabel=[NSString stringWithFormat:@"%@，%@",CassotisShortName(),view.accessibilityValue];
     if(![self placeKeepingFrame:NSZeroRect]) return NO;
+    self.level=level;
     [self orderFrontRegardless];
     BOOL reduceMotion=NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
     CABasicAnimation *fade=[CABasicAnimation animationWithKeyPath:@"opacity"];

@@ -61,6 +61,7 @@ CassotisModifierTap CassotisBeginModifierTap(const CassotisInputActivity &earlie
 BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const CassotisInputActivity &activity,
     NSTimeInterval released, NSTimeInterval now);
 BOOL CassotisClientCaretRect(id client, NSRect *rect);
+NSWindowLevel CassotisClientPanelLevel(id client);
 NSRect CassotisPanelFrameAtCaret(NSRect caret, NSSize size, NSRect visible);
 NSRect CassotisInputModeFrameAtCaret(NSRect caret, NSSize size, NSRect visible,
     NSArray<NSValue *> *accessories, NSRect current);

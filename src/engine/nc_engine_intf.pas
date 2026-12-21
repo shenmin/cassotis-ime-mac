@@ -1730,8 +1730,8 @@ type
         function clear_user_dictionary: Boolean;
         function dictionary_base_ready: Boolean;
         function dictionary_user_ready: Boolean;
-        function is_user_or_literal_entry(const pinyin: string;
-            const text: string): Boolean;
+        procedure resolve_user_candidate(const query: string;
+            var candidate: TncCandidate);
         { Imports a list of the user's words with how often they typed them
           (nc_user_word_import) as their own choices; entries is how many
           words the file held, imported how many the user dictionary took. }
@@ -194517,12 +194517,28 @@ begin
         TncSqliteDictionary(m_dictionary).user_ready;
 end;
 
-function TncEngine.is_user_or_literal_entry(const pinyin: string;
-    const text: string): Boolean;
+procedure TncEngine.resolve_user_candidate(const query: string;
+    var candidate: TncCandidate);
+var
+    reading: string;
 begin
-    Result := (m_dictionary <> nil) and
-        (m_dictionary.is_user_entry(pinyin, text) or
-        m_dictionary.is_literal_user_entry(pinyin, text));
+    candidate.deletable := False;
+    if (m_dictionary = nil) or (candidate.source <> cs_user) then Exit;
+
+    // open_for_input keeps learned rows across lexicon upgrades. Preserve
+    // their ranking and Tab hints, but present the active lexicon's word
+    // without user styling or a delete action. Match the reading as well as
+    // the displayed script, including initials and mixed abbreviations.
+    if m_dictionary.is_base_entry(query, candidate.text) or
+        ((not is_full_pinyin_key(normalize_pinyin_text(query))) and
+        m_dictionary.resolve_literal_user_word_pinyin(query, candidate.text, reading) and
+        m_dictionary.is_base_entry(reading, candidate.text)) then
+    begin
+        candidate.source := cs_rule;
+        Exit;
+    end;
+    candidate.deletable := m_dictionary.is_user_entry(query, candidate.text) or
+        m_dictionary.is_literal_user_entry(query, candidate.text);
 end;
 
 function TncEngine.import_user_words(const path: string; out entries, imported: Integer): Boolean;

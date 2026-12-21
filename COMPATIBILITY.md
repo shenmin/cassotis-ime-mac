@@ -1,6 +1,8 @@
 # Compatibility
 
-Version 2.12.0 (build 13) targets Apple silicon Macs running macOS 14 or later. The build environment is macOS 27.2.1 on an Apple M2 Pro with Xcode 27.2 and Free Pascal 3.2.2.
+Version 2.12.0 (build 14) targets Apple silicon Macs running macOS 14 or later. The build environment is macOS 27.2.1 on an Apple M2 Pro with Xcode 27.2 and Free Pascal 3.2.2.
+
+Build 14 fixes candidate placement in Spotlight and the delete button for learned words included in the dictionary. It passed 1,284 core tests. The [benchmark tables](BENCHMARK.md) use the full measurements from the first v2.12.0 build.
 
 Emoji candidates use Apple Color Emoji. macOS 14.0–14.3 uses mappings up to Emoji 15.0. macOS 14.4 and later use mappings up to Emoji 15.1. Control + Left or Right can be reserved by Mission Control. macOS must deliver the shortcut to Cassotis for per-letter navigation to work.
 

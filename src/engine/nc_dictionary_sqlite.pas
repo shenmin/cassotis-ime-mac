@@ -4200,7 +4200,8 @@ begin
                         while step_result = SQLITE_ROW do
                         begin
                             candidate_pinyin := m_user_connection.ColumnText(stmt, 0);
-                            text_value := m_user_connection.ColumnText(stmt, 1);
+                            text_value := user_text_for_script(candidate_pinyin,
+                                m_user_connection.ColumnText(stmt, 1));
                             add_word(text_value, StringReplace(candidate_pinyin, '''', '', [rfReplaceAll]),
                                 '', m_user_connection.ColumnInt(stmt, 2), cs_user);
                             step_result := m_user_connection.step(stmt);

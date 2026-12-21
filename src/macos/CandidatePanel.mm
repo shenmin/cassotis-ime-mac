@@ -13,15 +13,50 @@ BOOL CassotisCandidateAtInputStartEnabled(void) {
 void CassotisSetCandidateAtInputStartEnabled(BOOL enabled) {
     [NSUserDefaults.standardUserDefaults setBool:enabled forKey:CassotisCandidateAtInputStartKey];
 }
+NSWindowLevel CassotisClientPanelLevel(id client) {
+    @try {
+        if([client respondsToSelector:@selector(windowLevel)]) {
+            // IMK hosts such as Spotlight float above ordinary application windows.
+            NSWindowLevel level=[(id<IMKTextInput>)client windowLevel];
+            if(level>=NSFloatingWindowLevel && level<=NSPopUpMenuWindowLevel) return level+1;
+        }
+    } @catch(NSException *e) { (void)e; }
+    return NSFloatingWindowLevel;
+}
+static BOOL validLine(NSRect line) {
+    return std::isfinite(line.origin.x) && std::isfinite(line.origin.y) &&
+        std::isfinite(line.size.width) && std::isfinite(line.size.height) &&
+        line.size.width>=0 && line.size.height>0;
+}
 static BOOL clientRect(id client, NSUInteger index, NSRect *rect) {
     @try {
         // IMK uses an inline-composition index, including when it is empty.
         // A document selectedRange offset breaks Terminal's rectangle lookup.
         NSRect line=NSZeroRect;
         [client attributesForCharacterIndex:index lineHeightRectangle:&line];
-        if(std::isfinite(line.origin.x) && std::isfinite(line.origin.y) &&
-           std::isfinite(line.size.width) && std::isfinite(line.size.height) &&
-           line.size.width>=0 && line.size.height>0) { *rect=line; return YES; }
+        if(validLine(line)) { *rect=line; return YES; }
+    } @catch(NSException *e) { (void)e; }
+    @try {
+        // Some hosts expose only document rectangles. Translate the inline
+        // offset to a document position, without ever requesting the text.
+        if(![client respondsToSelector:@selector(firstRectForCharacterRange:actualRange:)]) return NO;
+        NSRange marked=[client respondsToSelector:@selector(markedRange)]?
+            [client markedRange]:NSMakeRange(NSNotFound,0);
+        NSUInteger location;
+        if(marked.location!=NSNotFound && marked.length>0) {
+            if(marked.location>=NSNotFound || marked.length>=NSNotFound-marked.location) return NO;
+            location=marked.location+MIN(index,marked.length);
+        } else {
+            location=[client selectedRange].location;
+            if(location>=NSNotFound) return NO;
+        }
+        NSRect line=[client firstRectForCharacterRange:NSMakeRange(location,0) actualRange:nullptr];
+        if(!validLine(line)) return NO;
+        // Spotlight's search field reports the top of the line in screen
+        // coordinates. AppKit expects the bottom for a positive height.
+        if([client respondsToSelector:@selector(bundleIdentifier)] &&
+           [[client bundleIdentifier] isEqual:@"com.apple.campo"]) line.origin.y-=line.size.height;
+        *rect=line; return YES;
     } @catch(NSException *e) { (void)e; }
     return NO;
 }
@@ -48,7 +83,6 @@ NSRect CassotisPanelFrameAtCaret(NSRect caret, NSSize size, NSRect visible) {
         styleMask:NSWindowStyleMaskBorderless|NSWindowStyleMaskNonactivatingPanel
         backing:NSBackingStoreBuffered defer:NO];
     if(self) {
-        self.level=NSPopUpMenuWindowLevel;
         self.floatingPanel=YES; self.hidesOnDeactivate=NO;
         self.collectionBehavior=NSWindowCollectionBehaviorCanJoinAllSpaces|
             NSWindowCollectionBehaviorFullScreenAuxiliary|NSWindowCollectionBehaviorIgnoresCycle;
@@ -61,11 +95,16 @@ NSRect CassotisPanelFrameAtCaret(NSRect caret, NSSize size, NSRect visible) {
 - (BOOL)canBecomeMainWindow { return NO; }
 - (BOOL)trackingMenu { return _trackingMenu; }
 - (void)orderOut:(id)sender {
+    ++_revision;
     _hasCompositionStart=NO; _lastClient=nil; _lastQuery.clear();
     [super orderOut:sender];
 }
 - (void)beginCompositionWithClient:(id)client {
-    _hasCompositionStart=CassotisClientCaretRect(client,&_compositionStart);
+    NSUInteger revision=++_revision;
+    NSRect start=NSZeroRect;
+    BOOL found=CassotisClientCaretRect(client,&start);
+    if(revision!=_revision) return;
+    _compositionStart=start; _hasCompositionStart=found;
     _lastClient=client;
 }
 - (void)sendEvent:(NSEvent *)event {
@@ -103,15 +142,25 @@ NSRect CassotisPanelFrameAtCaret(NSRect caret, NSSize size, NSRect visible) {
 }
 - (void)showResult:(const cassotis::Result &)r client:(id)client {
     if(_trackingMenu) return;
-    ++_revision;
+    NSUInteger revision=++_revision;
     if(r.preedit.empty() || (r.candidates.empty() && r.rawInput.empty() && r.completion.empty() && r.warnings.empty() && r.preeditCaret<0)) { [self orderOut:nil]; return; }
-    NSRect caret=NSMakeRect(NSEvent.mouseLocation.x,NSEvent.mouseLocation.y,1,20);
-    CassotisClientCaretRect(client,&caret);
+    NSWindowLevel level=CassotisClientPanelLevel(client);
+    NSRect caret=NSZeroRect;
+    BOOL hasCaret=CassotisClientCaretRect(client,&caret);
     NSString *preedit=[NSString stringWithUTF8String:r.preedit.c_str()];
     NSRect end=caret;
     NSUInteger insertion=r.preeditCaret>=0?MIN(preedit.length,NSUInteger(r.preeditCaret)):preedit.length;
     BOOL hasEnd=clientRect(client,insertion,&end);
-    if(CassotisCandidateAtInputStartEnabled()) {
+    // IMK calls can dispatch a nested dismissal or a newer composition.
+    if(revision!=_revision) return;
+    if(!hasCaret) {
+        // The first setMarkedText can briefly invalidate both rectangles.
+        if(_hasCompositionStart && _lastClient==client) caret=_compositionStart;
+        else if(hasEnd) caret=end;
+        else caret=NSMakeRect(NSEvent.mouseLocation.x,NSEvent.mouseLocation.y,1,20);
+    }
+    BOOL atStart=CassotisCandidateAtInputStartEnabled();
+    if(atStart && hasCaret) {
         // Some hosts (including Terminal) return the current caret for every
         // inline index. Keep the position captured before inserting marked
         // text in that case; a new line or host starts a new anchor.
@@ -120,7 +169,7 @@ NSRect CassotisPanelFrameAtCaret(NSRect caret, NSSize size, NSRect visible) {
            fabs(NSMinY(caret)-NSMinY(_compositionStart))<=MAX(8,caret.size.height/2))
             caret.origin.x=_compositionStart.origin.x;
         else { _compositionStart=caret; _hasCompositionStart=YES; }
-    } else if(hasEnd) caret=end;
+    } else if(!atStart && hasEnd) caret=end;
     NSScreen *screen=NSScreen.mainScreen;
     // Insertion rectangles may have zero width; rect intersection would then
     // miss the caret's display and fall back to the application's main screen.
@@ -140,6 +189,7 @@ NSRect CassotisPanelFrameAtCaret(NSRect caret, NSSize size, NSRect visible) {
         anchorCaret.origin.x=NSMinX(self.frame);
     [self setFrame:CassotisPanelFrameAtCaret(anchorCaret,fitting,visible) display:YES];
     _lastClient=client; _lastQuery=r.query; _lastCaret=caret; _lastVisible=visible;
+    self.level=level;
     [self orderFrontRegardless];
 }
 @end

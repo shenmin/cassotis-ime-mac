@@ -557,11 +557,7 @@ begin
         if Ord(candidates[index].display_kind) >
             Ord(High(TncCandidateDisplayKind)) then
             candidates[index].display_kind := cdk_default;
-        candidates[index].deletable := False;
-        if candidates[index].source = cs_user then
-            candidates[index].deletable :=
-                FEngine.is_user_or_literal_entry(query,
-                candidates[index].text);
+        FEngine.resolve_user_candidate(query, candidates[index]);
     end;
 end;
 
