@@ -39,7 +39,8 @@
     [self trace:event.type==NSEventTypeKeyDown?"key-down":"other-event" sender:sender];
     if(_session.client!=sender && event.type!=NSEventTypeKeyDown) return NO;
     if(_session.client!=sender) [_session activate:sender];
-    return [_session handleEvent:event];
+    // A newer focus change can be served inside the old client's commit.
+    return _session.client==sender && [_session handleEvent:event];
 }
 - (void)commitComposition:(id)sender { [self trace:"commit" sender:sender]; [_session commit]; }
 - (void)cancelComposition:(id)sender { [self trace:"cancel" sender:sender]; [_session cancel]; }
