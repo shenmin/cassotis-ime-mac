@@ -283,6 +283,11 @@ begin
                     end;
                     if (request.payload[0] < 9) or not Odd(request.payload[0]) then
                         engine_state.custom_phrases := previous_state.custom_phrases;
+                    if request.payload[0] < 22 then
+                    begin
+                        engine_state.candidate_reading_hint := previous_state.candidate_reading_hint;
+                        engine_state.wubi_auto_commit := previous_state.wubi_auto_commit;
+                    end;
                     if request.payload[0] < 20 then
                     begin
                         engine_state.emoji_candidates := previous_state.emoji_candidates;

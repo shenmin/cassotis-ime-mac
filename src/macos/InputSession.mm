@@ -93,26 +93,63 @@ void CassotisStartEngine(void) {
         [CassotisRuntimeLog.shared appendData:[message dataUsingEncoding:NSUTF8StringEncoding]];
     }
 }
-// Per-application Chinese/English memory. The engine keeps one process-wide
-// mode; the frontend remembers the mode the user last chose in each
-// application and restores it when that application becomes active again.
-// Stored in the input method's UserDefaults so it survives a restart of the
-// frontend or the system. An absent switch means enabled, so an existing
-// installation gets the behaviour without a migration step.
+// The IMK controller is per client, but the engine (and hence the shared
+// mode returned to after leaving a terminal) is process-wide. Only a change
+// of application, not a new text field or a timer, may override the user.
+NSString *const CassotisEnglishApplicationsKey=@"EnglishApplications";
+static NSString *previousApplication;
+static BOOL previousListed;
+static uint8_t sharedMode;
+static NSMutableDictionary<NSString *,NSNumber *> *sessionModes;
+static NSArray<NSString *> *applicationNames(NSString *names) {
+    NSCharacterSet *separators=[NSCharacterSet characterSetWithCharactersInString:@",;、，；\r\n\t"];
+    NSMutableArray<NSString *> *list=[NSMutableArray array];
+    NSMutableSet *seen=[NSMutableSet set];
+    for(NSString *part in [names componentsSeparatedByCharactersInSet:separators]) {
+        NSString *name=[part stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        if([name.pathExtension.lowercaseString isEqual:@"app"]) name=name.lastPathComponent.stringByDeletingPathExtension;
+        if(!name.length || [seen containsObject:name.lowercaseString]) continue;
+        [list addObject:name]; [seen addObject:name.lowercaseString];
+    }
+    return list;
+}
+NSString *CassotisEnglishApplications(void) {
+    return [NSUserDefaults.standardUserDefaults stringForKey:CassotisEnglishApplicationsKey]?:
+        @"com.apple.Terminal, com.googlecode.iterm2";
+}
+void CassotisSetEnglishApplications(NSString *names) {
+    [NSUserDefaults.standardUserDefaults setObject:[applicationNames(names) componentsJoinedByString:@", "]
+        forKey:CassotisEnglishApplicationsKey];
+}
+static BOOL usesEnglish(NSString *bundle) {
+    NSRunningApplication *app=NSWorkspace.sharedWorkspace.frontmostApplication;
+    BOOL matches=[bundle isEqual:app.bundleIdentifier];
+    for(NSString *name in applicationNames(CassotisEnglishApplications())) {
+        if([name caseInsensitiveCompare:bundle]==NSOrderedSame) return YES;
+        if(matches && ((app.localizedName && [name caseInsensitiveCompare:app.localizedName]==NSOrderedSame) ||
+            (app.bundleURL && [name caseInsensitiveCompare:app.bundleURL.lastPathComponent.stringByDeletingPathExtension]==NSOrderedSame)))
+            return YES;
+    }
+    return NO;
+}
 NSString *const CassotisInputModeByApplicationKey=@"InputModeByApplication";
 NSString *const CassotisRememberInputModeKey=@"RememberInputModePerApplication";
 BOOL CassotisRememberInputModeEnabled(void) {
     NSUserDefaults *defaults=NSUserDefaults.standardUserDefaults;
-    if([defaults objectForKey:CassotisRememberInputModeKey]==nil) return YES;
+    // v2.12 stored explicit choices even without a preference. Preserve
+    // those upgrades, while matching the opt-in default on new installs.
+    if(![defaults objectForKey:CassotisRememberInputModeKey])
+        return [defaults dictionaryForKey:CassotisInputModeByApplicationKey].count>0;
     return [defaults boolForKey:CassotisRememberInputModeKey];
 }
 void CassotisSetRememberInputModeEnabled(BOOL enabled) {
     [NSUserDefaults.standardUserDefaults setBool:enabled forKey:CassotisRememberInputModeKey];
+    [sessionModes removeAllObjects];
 }
 static BOOL CassotisRememberedInputMode(NSString *bundle, uint8_t *mode) {
     if(!bundle.length) return NO;
     NSDictionary *table=[NSUserDefaults.standardUserDefaults dictionaryForKey:CassotisInputModeByApplicationKey];
-    NSNumber *value=table[bundle];
+    NSNumber *value=sessionModes[bundle]?:table[bundle];
     if(![value isKindOfClass:NSNumber.class]) return NO;
     NSInteger stored=value.integerValue;
     if(stored<0 || stored>1) return NO;
@@ -121,6 +158,7 @@ static BOOL CassotisRememberedInputMode(NSString *bundle, uint8_t *mode) {
 }
 static void CassotisStoreRememberedInputMode(NSString *bundle, uint8_t mode) {
     if(!bundle.length) return;
+    sessionModes[bundle]=@(mode);
     NSUserDefaults *defaults=NSUserDefaults.standardUserDefaults;
     NSMutableDictionary *table=[NSMutableDictionary dictionary];
     NSDictionary *existing=[defaults dictionaryForKey:CassotisInputModeByApplicationKey];
@@ -355,6 +393,7 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
     cassotis::Result _result;
     CassotisCandidatePanel *_panel;
     CassotisInputModePanel *_modePanel;
+    CassotisSymbolPanel *_symbolPanel;
     BOOL _modeKnown, _modeFeedbackPending, _wubiMixed;
     uint8_t _inputMode;
     NSTimeInterval _modeFeedbackDeadline, _modeFeedbackNotBefore;
@@ -384,7 +423,8 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
         _panel.contextMenu=^NSMenu *{ return [weak inputMenu]; };
     } return self;
 }
-- (void)dealloc { [NSNotificationCenter.defaultCenter removeObserver:self]; [_timer invalidate]; [_panel orderOut:nil]; [_modePanel dismiss]; }
+- (void)dealloc { [NSNotificationCenter.defaultCenter removeObserver:self]; [_timer invalidate]; [_panel orderOut:nil]; [_modePanel dismiss]; [_symbolPanel orderOut:nil]; }
+- (CassotisSymbolPanel *)symbolPanel { return _symbolPanel; }
 - (CassotisCandidatePanel *)panel { return _panel; }
 - (CassotisInputModePanel *)modePanel { return _modePanel; }
 - (NSString *)preedit { return str(_result.preedit); }
@@ -425,7 +465,7 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
     if(self==activeSession && _active) [self toggle:0];
 }
 - (void)inputSourceSelected:(BOOL)selected {
-    if(!selected) { if(self==activeSession) modeStatusItem.visible=NO; [self cancelModeFeedback]; return; }
+    if(!selected) { [_symbolPanel orderOut:nil]; if(self==activeSession) modeStatusItem.visible=NO; [self cancelModeFeedback]; return; }
     [self updateMenuBarMode];
     if(!_active || !_result.preedit.empty()) return;
     _modeHintReason=ModeHintReason::Activation;
@@ -478,22 +518,36 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
     if(!bundle.length) bundle=NSWorkspace.sharedWorkspace.frontmostApplication.bundleIdentifier;
     return bundle;
 }
-// An application the user never switched in keeps whatever mode is active;
-// only a mode chosen while that application was frontmost is remembered and
-// restored here. Runs once per activation, as soon as the engine is ready.
+// Restore before replaying startup keys. A list edit while an app is
+// focused does not retroactively change the mode it took on entry.
 - (void)restoreRememberedInputModeIfPending {
     if(!_restorePending || !_engine->connected()) return;
     _restorePending=NO;
-    if(!CassotisRememberInputModeEnabled()) return;
-    uint8_t remembered=0;
-    if(!CassotisRememberedInputMode([self applicationIdentifier],&remembered)) return;
+    id client=self.client;
+    NSString *bundle=[self applicationIdentifier];
+    if(!bundle.length || self!=activeSession || self.client!=client) return;
+    BOOL remember=CassotisRememberInputModeEnabled();
+    if(!sessionModes) sessionModes=[NSMutableDictionary dictionary];
+    if(!remember) [sessionModes removeAllObjects];
+    BOOL same=[previousApplication isEqual:bundle];
+    uint8_t target=0;
+    if(same && (!remember || !CassotisRememberedInputMode(bundle,&target))) return;
     try {
         auto state=_engine->state(false); _wubiMixed=state.wubiMixed;
-        if(state.mode==remembered) return;
-        state.mode=remembered;
-        _engine->setState(state);
-        _inputMode=remembered;
-    } catch(...) { /* engine not reachable: keep the current mode */ }
+        if(!same) {
+            if(previousApplication && remember) sessionModes[previousApplication]=@(state.mode);
+            if(!previousApplication || !previousListed) sharedMode=state.mode;
+            previousApplication=[bundle copy];
+            previousListed=usesEnglish(bundle);
+            if(!remember || !CassotisRememberedInputMode(bundle,&target))
+                target=previousListed?1:sharedMode;
+        }
+        if(state.mode!=target) {
+            state.mode=target;
+            _engine->setState(state);
+        }
+        _inputMode=target;
+    } catch(...) { /* A disconnected engine keeps the current mode. */ }
 }
 - (BOOL)ensureReady {
     if(_engine->connected()) return YES;
@@ -560,6 +614,7 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
     [NSRunLoop.mainRunLoop addTimer:_timer forMode:NSRunLoopCommonModes];
 }
 - (void)deactivate {
+    [_symbolPanel orderOut:nil];
     id client=self.client;
     _decimalInput={}; _passthrough.clear();
     [self cancelModeFeedback];
@@ -736,7 +791,8 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
         [client setMarkedText:marked selectionRange:NSMakeRange(insertion,0)
             replacementRange:NSMakeRange(NSNotFound,NSNotFound)];
         if(!current("setMarkedText")) return NO;
-        [_panel showResult:r client:client];
+        if(r.openSymbolPanel) [self showSymbols];
+        else if(!_symbolPanel.visible) [_panel showResult:r client:client];
         return current("showResult");
     } @catch(NSException *e) {
         (void)e;
@@ -747,6 +803,7 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
     }
 }
 - (void)recover {
+    [_symbolPanel orderOut:nil];
     _decimalInput={}; _passthrough.clear();
     [self cancelModeFeedback];
     // The engine never writes to applications. Keep consumed keys even when
@@ -823,7 +880,13 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
         modeSourceActivationUntil=0;
         [self cancelModeFeedback];
     }
+    if(_symbolPanel.visible && event.type==NSEventTypeKeyDown && [_symbolPanel handleKey:event]) {
+        [self cancelModifierGesture];
+        return YES;
+    }
     if(event.type==NSEventTypeLeftMouseDown || event.type==NSEventTypeRightMouseDown) {
+        if(_symbolPanel.visible && NSPointInRect(NSEvent.mouseLocation,_symbolPanel.frame)) return NO;
+        [_symbolPanel orderOut:nil];
         if(_panel.visible && NSPointInRect(NSEvent.mouseLocation,_panel.frame)) return NO;
         _passthrough.assign(1,'\1');
         [self commit]; [self cancelModifierGesture]; return NO;
@@ -1032,6 +1095,7 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
     } @finally { _committing=NO; }
 }
 - (void)cancel {
+    [_symbolPanel orderOut:nil];
     _decimalInput={}; _passthrough.assign(1,'\1');
     [self cancelModeFeedback];
     const bool unmarked=_readingContext && _result.preedit.empty();
@@ -1075,7 +1139,43 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
 }
 - (void)deleteCandidate:(NSInteger)index {
     _decimalInput={}; [self candidateAction:index remove:YES]; }
+- (BOOL)insertSymbol:(NSString *)symbol {
+    if(self!=activeSession || !_active || !_symbolPanel.visible || !_engine->connected()) return NO;
+    _decimalInput={}; _passthrough.clear();
+    try {
+        cassotis::Key key; key.special=49; key.text=utf8(symbol);
+        auto result=_engine->key(key);
+        return result.handled && !result.commit.empty() && [self apply:result];
+    } catch(...) { [self recover]; return NO; }
+}
+- (void)restoreCandidatePanel {
+    if(self==activeSession && _active && !_result.preedit.empty())
+        [_panel showResult:_result client:self.client];
+}
+- (void)showSymbols {
+    if(self!=activeSession) { [activeSession showSymbols]; return; }
+    if(!_active || ![self ensureReady] || !_startupKeys.empty()) return;
+    id client=self.client;
+    const NSUInteger serial=_applySerial;
+    [self cancelModeFeedback]; _decimalInput={};
+    NSRect caret=NSMakeRect(NSEvent.mouseLocation.x,NSEvent.mouseLocation.y,1,1);
+    CassotisClientCaretRect(client,&caret);
+    NSWindowLevel level=CassotisClientPanelLevel(client);
+    if(self!=activeSession || self.client!=client || serial!=_applySerial) return;
+    BOOL traditional=NO;
+    try { traditional=_engine->state(false).dictionary!=0; }
+    catch(...) { [self recover]; return; }
+    if(!_symbolPanel) {
+        _symbolPanel=[CassotisSymbolPanel new];
+        __weak CassotisInputSession *weak=self;
+        _symbolPanel.pick=^BOOL(NSString *value){ return [weak insertSymbol:value]; };
+        _symbolPanel.cancelSelection=^{ [weak restoreCandidatePanel]; };
+    }
+    [_panel orderOut:nil];
+    [_symbolPanel showAt:caret level:level traditional:traditional];
+}
 - (void)toggle:(NSInteger)action {
+    [activeSession.symbolPanel orderOut:nil];
     _decimalInput={};
     [activeSession commit];
     try {
@@ -1118,6 +1218,7 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
 }
 - (void)showSettings {
     _decimalInput={};
+    [activeSession.symbolPanel orderOut:nil];
     [activeSession cancelModeFeedback]; [activeSession commit];
     [CassotisSettingsController.shared showWindow:nil];
 }
@@ -1125,11 +1226,14 @@ BOOL CassotisModifierTapInterrupted(const CassotisModifierTap &tap, const Cassot
     NSMenuItem *item=[sender isKindOfClass:NSDictionary.class]?sender[kIMKCommandMenuItemName]:sender;
     [self toggle:item.tag];
 }
+- (void)menuSymbolsAction:(id)sender { (void)sender; [self showSymbols]; }
 - (void)menuSettingsAction:(id)sender { (void)sender; [self showSettings]; }
 - (void)menuAboutAction:(id)sender { (void)sender; CassotisShowAboutPanel(); }
 - (NSMenu *)inputMenu {
     NSMenu *menu=[self modeMenuWithTarget:self action:@selector(menuModeAction:)];
     [menu addItem:NSMenuItem.separatorItem];
+    NSMenuItem *symbols=[[NSMenuItem alloc] initWithTitle:@"符号大全" action:@selector(menuSymbolsAction:) keyEquivalent:@""];
+    symbols.target=self; [menu addItem:symbols];
     NSMenuItem *settings=[[NSMenuItem alloc] initWithTitle:@"设置…" action:@selector(menuSettingsAction:) keyEquivalent:@""];
     settings.target=self; [menu addItem:settings];
     NSMenuItem *about=[[NSMenuItem alloc] initWithTitle:[@"关于" stringByAppendingString:CassotisShortName()]

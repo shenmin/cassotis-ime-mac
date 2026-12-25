@@ -5,11 +5,11 @@ NS_ASSUME_NONNULL_BEGIN
 FOUNDATION_EXPORT NSString *CassotisSocketPath(void);
 FOUNDATION_EXPORT void CassotisStartEngine(void);
 FOUNDATION_EXPORT void CassotisStopEngine(void);
-// The engine keeps one process-wide Chinese/English mode. The frontend
-// remembers the mode the user last chose in each application and restores it
-// when that application becomes active again. Preferences live in the input
-// method's UserDefaults; absent means enabled, so existing installations get
-// the behaviour without a migration step.
+// Automatic English is temporary. Explicit per-application choices can
+// additionally be persisted by the user.
+FOUNDATION_EXPORT NSString *const CassotisEnglishApplicationsKey;
+FOUNDATION_EXPORT NSString *CassotisEnglishApplications(void);
+FOUNDATION_EXPORT void CassotisSetEnglishApplications(NSString *names);
 FOUNDATION_EXPORT NSString *const CassotisInputModeByApplicationKey;
 FOUNDATION_EXPORT NSString *const CassotisRememberInputModeKey;
 FOUNDATION_EXPORT BOOL CassotisRememberInputModeEnabled(void);
@@ -72,6 +72,13 @@ NSRect CassotisInputModeFrameAtCaret(NSRect caret, NSSize size, NSRect visible,
 - (void)dismiss;
 @end
 
+@interface CassotisSymbolPanel : NSPanel
+@property(nonatomic, copy, nullable) BOOL (^pick)(NSString *symbol);
+@property(nonatomic, copy, nullable) void (^cancelSelection)(void);
+- (void)showAt:(NSRect)caret level:(NSWindowLevel)level traditional:(BOOL)traditional;
+- (BOOL)handleKey:(NSEvent *)event;
+@end
+
 @interface CassotisCandidatePanel : NSPanel
 @property(nonatomic) uint8_t completionKey;
 @property(nonatomic, copy, nullable) void (^selection)(NSInteger index);
@@ -86,6 +93,7 @@ NSRect CassotisInputModeFrameAtCaret(NSRect caret, NSSize size, NSRect visible,
 @property(nonatomic, strong, nullable) id client;
 @property(nonatomic, readonly) NSString *preedit;
 @property(nonatomic, readonly) CassotisCandidatePanel *panel;
+@property(nonatomic, readonly, nullable) CassotisSymbolPanel *symbolPanel;
 @property(nonatomic, readonly) CassotisInputModePanel *modePanel;
 - (void)activate:(id)client;
 - (BOOL)activateFromNotification:(id)client;
@@ -97,6 +105,7 @@ NSRect CassotisInputModeFrameAtCaret(NSRect caret, NSSize size, NSRect visible,
 - (void)selectCandidate:(NSInteger)index;
 - (void)deleteCandidate:(NSInteger)index;
 - (void)showSettings;
+- (void)showSymbols;
 - (void)toggle:(NSInteger)action;
 - (NSMenu *)modeMenuWithTarget:(id)target action:(SEL)action;
 - (NSMenu *)inputMenu;

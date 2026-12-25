@@ -250,6 +250,8 @@ begin
     config.pinyin_input_scheme := state.pinyin_scheme;
     config.wubi_mixed := state.wubi_mixed;
     config.wubi_context_order := state.wubi_context_order;
+    config.wubi_auto_commit := state.wubi_auto_commit;
+    config.candidate_reading_hint := state.candidate_reading_hint;
     config.tab_memory := state.tab_memory;
     config.emoji_candidates := state.emoji_candidates;
     config.shuangpin_full_pinyin := state.shuangpin_full_pinyin;
@@ -283,6 +285,8 @@ begin
         (old_state.pinyin_scheme <> new_state.pinyin_scheme) or
         (old_state.wubi_mixed <> new_state.wubi_mixed) or
         (old_state.wubi_context_order <> new_state.wubi_context_order) or
+        (old_state.wubi_auto_commit <> new_state.wubi_auto_commit) or
+        (old_state.candidate_reading_hint <> new_state.candidate_reading_hint) or
         (old_state.tab_memory <> new_state.tab_memory) or
         (old_state.emoji_candidates <> new_state.emoji_candidates) or
         (old_state.shuangpin_full_pinyin <> new_state.shuangpin_full_pinyin) or
@@ -347,6 +351,8 @@ begin
     next_state.pinyin_scheme := engine_config.pinyin_input_scheme;
     next_state.wubi_mixed := engine_config.wubi_mixed;
     next_state.wubi_context_order := engine_config.wubi_context_order;
+    next_state.wubi_auto_commit := engine_config.wubi_auto_commit;
+    next_state.candidate_reading_hint := engine_config.candidate_reading_hint;
     next_state.tab_memory := engine_config.tab_memory;
     next_state.emoji_candidates := engine_config.emoji_candidates;
     next_state.shuangpin_full_pinyin := engine_config.shuangpin_full_pinyin;
@@ -444,6 +450,9 @@ begin
         sk_alt: key_code := VK_MENU;
         sk_super: key_code := VK_LWIN;
         sk_caps_lock: key_code := VK_CAPITAL;
+        sk_panel_symbol:
+            if (key_event.modifiers = []) and not key_event.is_release and
+                (Length(key_event.text) in [1..16]) then key_code := VK_PACKET;
     end;
     if key_code <> 0 then
         Exit(True);
@@ -590,7 +599,8 @@ var
     spans: TncPinyinDiagnosticSpans;
     raw, display_text: string;
     pages: TncCandidatePages;
-    index, offset: Integer;
+    index, offset, slot: Integer;
+    reading: string;
 begin
     if (context = nil) or (FEngine = nil) then
         Exit;
@@ -650,6 +660,18 @@ begin
         with pages[0].candidates[0] do
             if (source <> cs_wubi) and (Trim(comment) = '') then
                 engine_result.first_candidate_wubi_code := FEngine.wubi_code_hint(text);
+    // Display-only readings must not change the candidate identity or the
+    // comment used to verify a later click. Include all expanded rows.
+    if FConfig.candidate_reading_hint then
+        for index := 0 to High(pages) do
+            for slot := 0 to High(pages[index].candidates) do
+            begin
+                reading := FEngine.candidate_reading_hint(pages[index].candidates[slot]);
+                if reading = '' then Continue;
+                if Length(pages[index].readings) = 0 then
+                    SetLength(pages[index].readings, Length(pages[index].candidates));
+                pages[index].readings[slot] := reading;
+            end;
     context.PublishCandidatePages(pages);
     engine_result.candidate_pages := pages;
     engine_result.candidate_revision := context.CandidateRevision;
@@ -873,6 +895,8 @@ begin
         (state.pinyin_scheme <> FState.pinyin_scheme) or
         (state.wubi_mixed <> FState.wubi_mixed) or
         (state.wubi_context_order <> FState.wubi_context_order) or
+        (state.wubi_auto_commit <> FState.wubi_auto_commit) or
+        (state.candidate_reading_hint <> FState.candidate_reading_hint) or
         (state.tab_memory <> FState.tab_memory) or
         (state.emoji_candidates <> FState.emoji_candidates) or
         (state.shuangpin_full_pinyin <> FState.shuangpin_full_pinyin) or
@@ -1120,7 +1144,7 @@ begin
                 FEngine.commit_text(raw_commit_text);
         end;
 
-        if not FEngine.should_handle_key(key_code, key_state) then
+        if (key_code <> VK_PACKET) and not FEngine.should_handle_key(key_code, key_state) then
         begin
             if raw_commit_text <> '' then
             begin
@@ -1140,7 +1164,11 @@ begin
         // Preserve an in-flight answer and never enqueue a second request.
         moving_caret := not shortcut_matched and (key_code <> VK_DELETE) and
             FEngine.preedit_key(key_code, key_state);
-        Result.handled := FEngine.process_key(key_code, key_state);
+        if key_event.special_key = sk_panel_symbol then
+            Result.handled := FEngine.process_panel_symbol(key_event.text)
+        else
+            Result.handled := FEngine.process_key(key_code, key_state);
+        Result.symbol_panel_requested := Result.handled and FEngine.symbol_panel_requested;
         if Result.handled then
         begin
             engine_commit_text := '';

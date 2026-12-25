@@ -16,7 +16,7 @@ const
     c_ipc_engine_state_shortcuts_schema_version = 3;
     c_ipc_engine_state_page_size_schema_version = 4;
     // Even state formats omit phrases; the following odd format includes them.
-    c_ipc_engine_state_schema_version = 21;
+    c_ipc_engine_state_schema_version = 23;
     c_ipc_payload_max_text_bytes = 1024 * 1024;
     c_ipc_payload_max_candidates = 256;
 
@@ -969,7 +969,7 @@ var
     schema_version: Word;
     span: TncPreeditWarningSpan;
     page: TncCandidatePage;
-    last_end: Integer;
+    last_end, slot: Integer;
 begin
     if Length(engine_result.candidates) > c_ipc_payload_max_candidates then
         raise EncIpcPayloadError.Create('Engine result has too many candidates');
@@ -997,6 +997,9 @@ begin
                 raise EncIpcPayloadError.Create('Invalid preedit caret');
             schema_version := 10;
         end;
+        if engine_result.symbol_panel_requested then schema_version := 11;
+        for page in engine_result.candidate_pages do
+            if Length(page.readings) > 0 then schema_version := 11;
         if (engine_result.selection_keys <> '') and (engine_result.selection_keys <> 'abcd') and
             (engine_result.selection_keys <> '123456789') then
             raise EncIpcPayloadError.Create('Invalid candidate selection keys');
@@ -1078,6 +1081,14 @@ begin
         if schema_version >= 8 then writer.WriteBoolean(engine_result.candidate_vertical);
         if schema_version >= 9 then writer.WriteString(engine_result.first_candidate_wubi_code);
         if schema_version >= 10 then writer.WriteInt32(engine_result.preedit_caret);
+        if schema_version >= 11 then
+        begin
+            writer.WriteBoolean(engine_result.symbol_panel_requested);
+            for page in engine_result.candidate_pages do
+                for slot := 0 to High(page.candidates) do
+                    if slot < Length(page.readings) then writer.WriteString(page.readings[slot])
+                    else writer.WriteString('');
+        end;
         Result := writer.Finish;
     finally
         writer.Free;
@@ -1107,7 +1118,7 @@ begin
     reader := TncIpcPayloadReader.Create(payload);
     try
         Result := ReadPayloadHeaderVersion(reader, version) and
-            ((version >= 1) and (version <= 10)) and
+            ((version >= 1) and (version <= 11)) and
             reader.ReadBoolean(engine_result.handled) and
             reader.ReadUInt16(reserved16) and reader.ReadByte(result_flags) and
             reader.ReadInt32(engine_result.selected_index) and
@@ -1120,7 +1131,7 @@ begin
             reader.ReadString(engine_result.completion_text) and
             reader.ReadString(engine_result.error_text) and
             reader.ReadUInt32(candidate_count);
-        if (version < 1) or (version > 10) then
+        if (version < 1) or (version > 11) then
             reader.SetError('Unsupported engine result version');
         if Result and ((reserved16 <> 0) or
             ((result_flags and not c_engine_result_known_flags) <> 0)) then
@@ -1280,9 +1291,20 @@ begin
         if Result and (version >= 10) then
         begin
             Result := reader.ReadInt32(engine_result.preedit_caret) and
-                (engine_result.preedit_caret >= 0) and
+                (engine_result.preedit_caret >= -Ord(version >= 11)) and
                 (engine_result.preedit_caret <= Length(engine_result.preedit_text));
             if not Result then reader.SetError('Invalid preedit caret');
+        end;
+        if Result and (version >= 11) then
+        begin
+            Result := reader.ReadBoolean(engine_result.symbol_panel_requested);
+            for row_index := 0 to High(engine_result.candidate_pages) do
+                with engine_result.candidate_pages[row_index] do
+                begin
+                    SetLength(readings, Length(candidates));
+                    for item_index := 0 to High(readings) do
+                        Result := Result and reader.ReadString(readings[item_index]);
+                end;
         end;
         Result := Result and reader.Finish(error_text);
         if not Result then
@@ -1371,6 +1393,8 @@ begin
         writer.WriteBoolean(state.tab_memory);
         writer.WriteBoolean(state.emoji_candidates);
         writer.WriteBoolean(state.shuangpin_full_pinyin);
+        writer.WriteBoolean(state.wubi_auto_commit);
+        writer.WriteBoolean(state.candidate_reading_hint);
         Result := writer.Finish;
     finally
         writer.Free;
@@ -1528,6 +1552,9 @@ begin
         if Result and (version >= 20) then
             Result := reader.ReadBoolean(state.emoji_candidates) and
                 reader.ReadBoolean(state.shuangpin_full_pinyin);
+        if Result and (version >= 22) then
+            Result := reader.ReadBoolean(state.wubi_auto_commit) and
+                reader.ReadBoolean(state.candidate_reading_hint);
         if Result and (version < 16) and ((candidate_page_key_scheme > Ord(cpks_shift_tab)) or
             (second_third_candidate_keys > Ord(stck_semicolon_quote)) or
             (select_character_keys > Ord(sck_brackets))) then

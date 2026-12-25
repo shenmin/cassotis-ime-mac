@@ -11,7 +11,8 @@ NSString *CassotisDisplayVersion(void) {
 }
 
 NSArray<NSString *> *CassotisCandidateThemeNames(void) {
-    return @[@"跟随系统", @"晴白", @"深色", @"月白", @"青瓷", @"晴蓝", @"松墨", @"靛夜"];
+    return @[@"跟随系统", @"晴白", @"深色", @"月白", @"青瓷", @"晴蓝", @"松墨", @"靛夜",
+             @"新茗", @"花信", @"月岭", @"晴帆", @"鎏金"];
 }
 NSArray<NSNumber *> *CassotisCandidateFontSizes(void) { return @[@12,@14,@16,@18,@20,@22,@24,@28,@32]; }
 CGFloat CassotisCandidateFontSize(NSUserDefaults *defaults) {
@@ -35,7 +36,7 @@ static NSColor *blend(NSColor *background, NSColor *foreground, CGFloat fraction
         blue:channel(background.blueComponent,foreground.blueComponent) alpha:1];
 }
 CassotisCandidateColors CassotisColors(NSInteger theme, NSAppearance *appearance) {
-    // Exact RGB values from Windows 1.29.0 src/ui/nc_candidate_theme.pas.
+    // Exact RGB values from Windows 2.13.0 src/ui/nc_candidate_theme.pas.
     static const uint32_t palettes[][13]={
         {0xfcfdff,0xd6dfec,0x181818,0x627080,0x707a86,0x2e7d32,0x1d65c1,0xe8f0fe,0xadc6eb,0x141414,0x1b5e20,0x174f9a,0x4c5662},
         {0xf8f5ee,0xe0d8ca,0x242b30,0x706a60,0x787268,0x478053,0x2768a8,0xeae1d2,0xccbea9,0x1e2226,0x2f6c3c,0x1d568f,0x5f584e},
@@ -43,7 +44,12 @@ CassotisCandidateColors CassotisColors(NSInteger theme, NSAppearance *appearance
         {0xe7f3f9,0xb8d3e1,0x1b3648,0x567487,0x5a7688,0x237074,0x1469a8,0xd5e8f1,0x8bb8cf,0x142d3e,0x185e62,0x0e5489,0x415e70},
         {0x192120,0x475852,0xe5ebe4,0xa0aea6,0x93a199,0x85d898,0x70bdeb,0x364b45,0x5e8074,0xf4f8f2,0xb3eabf,0x9cd6f4,0xbbc8c1},
         {0x1a2238,0x435074,0xe8edf8,0xa6b0cc,0x97a3c2,0x89d4be,0x79bfff,0x304167,0x5a71aa,0xf6f9ff,0xb0ebda,0xabd8ff,0xbec9e5},
-        {0x252628,0x4c4e52,0xf0f0f2,0xb5b7bc,0xa9adb5,0x96d69b,0x92c6fc,0x414a5b,0x65799c,0xffffff,0xb3eabf,0xabd8ff,0xd1d9e8}
+        {0x252628,0x4c4e52,0xf0f0f2,0xb5b7bc,0xa9adb5,0x96d69b,0x92c6fc,0x414a5b,0x65799c,0xffffff,0xb3eabf,0xabd8ff,0xd1d9e8},
+        {0xf5fbf5,0xb6d3ba,0x17372b,0x386b4d,0x5a7268,0x496716,0x00705e,0xd3eed3,0x4b9865,0x17372b,0x3f5d1a,0x056554,0x466555},
+        {0xfdf6e9,0xe1c6b0,0x402722,0x8e4d36,0x79655e,0x4e692f,0xa93a2e,0xfadbca,0xca6950,0x402722,0x4b5c2c,0x94362c,0x6e544c},
+        {0x141f36,0x465e84,0xeff6ff,0xa4c5e8,0xadb6c3,0xb1e4a6,0x67dce6,0x2d476f,0x86bdf2,0xeff6ff,0xbde8b8,0x82e1eb,0xbecadb},
+        {0xe8f3fe,0xa0c4e6,0x133058,0x3362a1,0x536a8a,0x0f6e5d,0x0a5bb6,0xc7e0fc,0x4a86d1,0x133058,0x10625c,0x0c52a3,0x405c81},
+        {0x191917,0x6d5939,0xfaf4e1,0xd8c091,0xb6b2a4,0xa6dbba,0xfbc86c,0x4a3a25,0xdbb063,0xfaf4e1,0xb7e0c2,0xfbd183,0xcec6b2}
     };
     NSInteger index=0;
     if(theme==0) {
@@ -51,9 +57,10 @@ CassotisCandidateColors CassotisColors(NSInteger theme, NSAppearance *appearance
         index=[match isEqual:NSAppearanceNameDarkAqua]?6:0;
     } else if(theme==2) index=6;
     else if(theme>=3 && theme<=7) index=theme-2;
+    else if(theme>=8 && theme<=12) index=theme-1;
     const uint32_t *p=palettes[index];
     return {rgb(p[0]),rgb(p[1]),rgb(p[2]),rgb(p[3]),rgb(p[4]),rgb(p[5]),rgb(p[6]),
-        rgb(p[7]),rgb(p[8]),rgb(p[9]),rgb(p[10]),rgb(p[11]),rgb(p[12]),index>=4};
+        rgb(p[7]),rgb(p[8]),rgb(p[9]),rgb(p[10]),rgb(p[11]),rgb(p[12]),(index>=4 && index<=6) || index==9 || index==11};
 }
 
 @interface CassotisCandidateButton : NSButton
@@ -101,6 +108,26 @@ CassotisCandidateColors CassotisColors(NSInteger theme, NSAppearance *appearance
 }
 @end
 
+// The IMK client owns the pinyin line. Keep the artwork in a separate
+// trailing inset of the first candidate row, never underneath text or Tab.
+static NSImage *themeIllustration(NSInteger theme) {
+    if(theme<8 || theme>12) return nil;
+    static NSArray<NSImage *> *images;
+    static dispatch_once_t once;
+    dispatch_once(&once,^{
+        NSMutableArray *loaded=[NSMutableArray array];
+        for(NSString *name in @[@"tea-sprig",@"peach-blossom",@"moon-ridge",@"blue-sail",@"gilt-fans"]) {
+            NSString *path=[NSBundle.mainBundle pathForResource:name ofType:@"png" inDirectory:@"skins"];
+            if(!path && ![NSBundle.mainBundle.bundlePath.pathExtension isEqual:@"app"])
+                path=[NSString stringWithFormat:@"resources/skins/%@.png",name];
+            [loaded addObject:(path?[[NSImage alloc] initWithContentsOfFile:path]:nil)?:NSNull.null];
+        }
+        images=[loaded copy];
+    });
+    id image=images[theme-8];
+    return [image isKindOfClass:NSImage.class]?image:nil;
+}
+
 @interface CassotisCandidateContent : NSView
 @property(nonatomic) NSSize preferredSize;
 @property(nonatomic) CGFloat rowHeight;
@@ -112,7 +139,8 @@ CassotisCandidateColors CassotisColors(NSInteger theme, NSAppearance *appearance
 @property(nonatomic, strong) NSView *footer;
 @property(nonatomic, strong) NSView *separator;
 @property(nonatomic, strong) NSButton *completion;
-@property(nonatomic, strong) NSImageView *logo;
+@property(nonatomic, strong) NSImageView *logo, *illustration;
+@property(nonatomic) CGFloat naturalRowWidth, illustrationWidth;
 @property(nonatomic, strong) NSTextField *version;
 @property(nonatomic, strong) NSTextField *debugLabel;
 @property(nonatomic, strong) NSTextField *debugText;
@@ -124,9 +152,14 @@ CassotisCandidateColors CassotisColors(NSInteger theme, NSAppearance *appearance
     [super layout];
     constexpr CGFloat padding=8,gap=4;
     CGFloat inner=MAX(0,self.bounds.size.width-2*padding);
+    CGFloat inset=MIN(self.illustrationWidth,MAX(0,inner-self.naturalRowWidth));
+    if(inset<52) inset=0;
+    self.illustration.hidden=inset==0;
+    self.illustration.frame=NSMakeRect(padding+inner-inset+5,NSHeight(self.bounds)-self.rowHeight-8,
+        MAX(0,inset-5),self.rowHeight);
     for(NSUInteger row=0;row<self.rows.count;++row) {
         NSArray<NSView *> *items=self.rows[row];
-        CGFloat available=MAX(0,inner-gap*MAX(0,(NSInteger)items.count-1));
+        CGFloat available=MAX(0,inner-inset-gap*MAX(0,(NSInteger)items.count-1));
         // Long text truncates within its row; all nine keyboard choices remain visible.
         std::vector<CGFloat> widths;
         CGFloat naturalWidth=0;
@@ -145,12 +178,12 @@ CassotisCandidateColors CassotisColors(NSInteger theme, NSAppearance *appearance
         }
         CGFloat x=padding,y=8+(self.rows.count-row)*self.rowHeight+5;
         if(NSInteger(row)==self.activeRowIndex) {
-            self.activeRow.frame=NSMakeRect(4,y,self.bounds.size.width-8,self.rowHeight);
+            self.activeRow.frame=NSMakeRect(4,y,self.bounds.size.width-8-inset,self.rowHeight);
             self.activeRowIndicator.frame=NSMakeRect(1,4,2,MAX(0,self.rowHeight-8));
         }
         for(NSUInteger i=0;i<items.count;++i) {
             NSView *item=items[i]; CGFloat width=floor(MIN(widths[i],low));
-            item.frame=NSMakeRect(x,y,self.vertical?inner:width,self.rowHeight);
+            item.frame=NSMakeRect(x,y,self.vertical?inner-inset:width,self.rowHeight);
             item.subviews[0].frame=item.bounds;
             if(item.subviews.count>1) item.subviews[1].frame=NSMakeRect(MAX(0,width-22),0,MIN(22,width),self.rowHeight);
             x+=width+gap;
@@ -278,6 +311,7 @@ NSView *CassotisCandidateView(const cassotis::Result &r, CGFloat size, NSString 
             c.kind==1?(selected?colors.selectedCompound:colors.compound):(selected?colors.selectedText:colors.text);
         // Quick-input readings and Wubi codes are meaningful annotations.
         NSString *suffix=(c.source==2 || c.source==3)?str(c.comment):displayComment(c.comment);
+        if(!c.reading.empty()) suffix=str(c.reading);
         if(row.page==0 && i==0 && !r.firstCandidateWubiCode.empty()) suffix=str(r.firstCandidateWubiCode);
         CassotisCandidateButton *button=candidateButton(prefix,str(c.text),suffix,
             font,color,selected?colors.selectedWeight:colors.weight,selected,colors,!active);
@@ -291,6 +325,7 @@ NSView *CassotisCandidateView(const cassotis::Result &r, CGFloat size, NSString 
         }
         button.tag=tag; button.target=target; button.action=selection;
         button.accessibilityLabel=[NSString stringWithFormat:@"候选 %ld，%@",(long)i+1,str(c.text)];
+        if(suffix.length) button.accessibilityLabel=[button.accessibilityLabel stringByAppendingFormat:@"，%@",suffix];
         button.accessibilityIdentifier=active?[NSString stringWithFormat:@"candidate-%ld",(long)i]:
             [NSString stringWithFormat:@"candidate-page-%d-%ld",row.page,(long)i];
         NSView *item=[[NSView alloc] init]; [item addSubview:button];
@@ -372,7 +407,18 @@ NSView *CassotisCandidateView(const cassotis::Result &r, CGFloat size, NSString 
     NSView *separator=[[NSView alloc] init]; separator.wantsLayer=YES; separator.layer.backgroundColor=colors.border.CGColor;
     [background addSubview:separator]; background.separator=separator;
     CGFloat footerWidth=completion.intrinsicContentSize.width+12+20+5+ceil(version.intrinsicContentSize.width);
-    background.preferredSize=NSMakeSize(MIN(maximumWidth,MAX(180,MAX(rowWidth,footerWidth)+16)),(rows.count+1)*background.rowHeight+21);
+    if(NSImage *art=themeIllustration(theme)) {
+        NSImageView *illustration=[NSImageView imageViewWithImage:art];
+        illustration.imageScaling=NSImageScaleProportionallyUpOrDown;
+        illustration.imageAlignment=NSImageAlignRight;
+        illustration.accessibilityIdentifier=@"candidate-illustration";
+        [illustration setAccessibilityElement:NO];
+        [background addSubview:illustration]; background.illustration=illustration;
+        background.naturalRowWidth=ceil(rowWidth);
+        CGFloat artHeight=background.rowHeight*(theme==11?0.75:1.0);
+        background.illustrationWidth=5+ceil(MIN(180,artHeight*art.size.width/art.size.height));
+    }
+    background.preferredSize=NSMakeSize(MIN(maximumWidth,MAX(180,MAX(ceil(rowWidth)+background.illustrationWidth,footerWidth)+16)),(rows.count+1)*background.rowHeight+21);
     [background setFrameSize:background.preferredSize]; [background setNeedsLayout:YES]; [background layoutSubtreeIfNeeded];
     return background;
 }

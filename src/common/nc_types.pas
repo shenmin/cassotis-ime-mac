@@ -28,7 +28,7 @@ const
     c_max_candidate_page_size = 9;
     c_default_candidate_color_scheme = 0;
     c_min_candidate_color_scheme = 0;
-    c_max_candidate_color_scheme = 5;
+    c_max_candidate_color_scheme = 10;
     // Catalogue coverage is selectable by exact input, not predictive evidence.
     c_completion_layer_exact_only_specialist = 4;
 
@@ -146,6 +146,8 @@ type
         shortcuts: TncShortcutConfig;
         wubi_mixed: Boolean;
         wubi_context_order: Boolean;
+        wubi_auto_commit: Boolean;
+        candidate_reading_hint: Boolean;
         tab_memory: Boolean;
         emoji_candidates: Boolean;
         shuangpin_full_pinyin: Boolean;
@@ -183,6 +185,8 @@ type
         shortcuts: TncShortcutConfig;
         wubi_mixed: Boolean;
         wubi_context_order: Boolean;
+        wubi_auto_commit: Boolean;
+        candidate_reading_hint: Boolean;
         tab_memory: Boolean;
         emoji_candidates: Boolean;
         shuangpin_full_pinyin: Boolean;
@@ -203,6 +207,7 @@ type
     TncCandidateList = array of TncCandidate;
     TncCandidatePage = record
         page_index: Integer;
+        readings: TArray<string>;
         candidates: TncCandidateList;
     end;
     TncCandidatePages = TArray<TncCandidatePage>;
@@ -239,7 +244,8 @@ type
         okcs_typed_memory,
         // A syllable still being typed: the character the language model
         // takes its letters for, and what follows it. Appended last.
-        okcs_syllable_completion
+        okcs_syllable_completion,
+        okcs_symbol_panel
     );
 
     TncOneKeyCompletion = record
@@ -263,6 +269,7 @@ type
         anchor_path: string;
         whole_entry_continuation: Boolean;
         source: TncOneKeyCompletionSource;
+        pieced: Boolean;
     end;
     TncOneKeyCompletionList = array of TncOneKeyCompletion;
 
@@ -382,7 +389,8 @@ type
         sk_f22,
         sk_f23,
         sk_f24,
-        sk_caps_lock
+        sk_caps_lock,
+        sk_panel_symbol
     );
 
     TncKeyEvent = record
@@ -406,6 +414,7 @@ type
     TncEngineResult = record
         handled: Boolean;
         async_pending: Boolean;
+        symbol_panel_requested: Boolean;
         candidate_vertical: Boolean;
         commit_text: string;
         preedit_text: string;
@@ -529,6 +538,7 @@ procedure nc_initialize_engine_result(out value: TncEngineResult);
 begin
     value.handled := False;
     value.async_pending := False;
+    value.symbol_panel_requested := False;
     value.candidate_vertical := False;
     value.commit_text := '';
     value.preedit_text := '';
@@ -561,6 +571,8 @@ begin
     value.dictionary_variant := dv_simplified;
     value.pinyin_scheme := pis_full_pinyin;
     value.wubi_context_order := True;
+    value.wubi_auto_commit := True;
+    value.candidate_reading_hint := True;
     value.tab_memory := True;
     value.emoji_candidates := True;
     value.fuzzy_pinyin_enabled := False;
@@ -647,6 +659,8 @@ begin
         (left_value.pinyin_scheme = right_value.pinyin_scheme) and
         (left_value.wubi_mixed = right_value.wubi_mixed) and
         (left_value.wubi_context_order = right_value.wubi_context_order) and
+        (left_value.wubi_auto_commit = right_value.wubi_auto_commit) and
+        (left_value.candidate_reading_hint = right_value.candidate_reading_hint) and
         (left_value.tab_memory = right_value.tab_memory) and
         (left_value.shuangpin_full_pinyin = right_value.shuangpin_full_pinyin) and
         (left_value.emoji_candidates = right_value.emoji_candidates) and

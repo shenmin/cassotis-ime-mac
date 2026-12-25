@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.13.0 (build 15, 2026-12-25)
+
+- **Fuzzy Pinyin keeps the language model on.** Cassotis tries the original spelling first. It can also repair one missing, extra, mistyped or transposed key in a long sentence. Choose a prefix and press Backspace to return to your original keystrokes.
+- **More natural phrases.** With `xiahaolema`, the engine now favors the common prefix 下好. Common split readings such as 图案 for `tuan` can move up the list. A new decision tree filters unlikely phrases assembled from three to five syllables.
+- **A keyboard-friendly symbol picker.** Type `u` and press Tab. Navigate with the arrow keys and insert repeatedly with Space, Return or a click. Double Pinyin and Wubi use Shift + U. Wubi users can disable automatic four-key commits to finish typing English words such as `bitcoin`.
+- **Five illustrated themes.** Preview 新茗, 花信, 月岭, 晴帆 and 鎏金 in Appearance. Optional Pinyin hints appear beside rare Wubi characters and fuzzy matches. The completion row stays clear.
+- **Automatic English in terminal apps.** Leaving a terminal restores the shared mode. Edit the list or opt into per-app memory in General. Upgrades preserve saved choices.
+- **More reliable macOS input.** Pressing Space during a late candidate update no longer reopens the window. Rapid keystrokes stay in order across InputMethodKit callbacks, switching fields protects the next composition, and idle sessions stop polling.
+- Settings shows the version below the app name in the sidebar.
+- Updated Cassotis Lexicon to v2.13.0. The simplified and traditional base dictionaries each gained 2,642 reading entries.
+- The new benchmark cases use standard er spelling in 19 long sentences. See [benchmark results](BENCHMARK.md).
+
+![Qingfan candidate theme](docs/images/macos-qingfan.png)
+![Yueling candidate theme](docs/images/macos-yueling.png)
+
+![Symbol picker in the Qingfan theme](docs/images/macos-symbols.png)
+
 ## 2.12.0 (build 14, 2026-12-21)
 
 - Type unfamiliar characters by stroke order or by the pronunciation of their parts. Try `uhs` for 十 and `uniuniuniu` for 犇. The new entries in the U menu explain both methods.

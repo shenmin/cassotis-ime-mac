@@ -29,3 +29,7 @@ The simplified stroke data adapts Wiktionary contributions under CC BY-SA 4.0. T
 ## Emoji suggestions
 
 The simplified and traditional mappings use Unicode CLDR release 49 annotations and emoji data. See the [data notice](third_party/emoji/NOTICE.txt) and the [Unicode License v3](third_party/emoji/UNICODE-LICENSE.txt). Both files ship in `Contents/Resources/licenses/emoji/`.
+
+## Candidate theme illustrations
+
+The five illustrations in `resources/skins` (新茗, 花信, 月岭, 晴帆 and 鎏金) come from [Cassotis IME](https://github.com/shenmin/cassotis-ime/blob/v2.13.0/THIRD_PARTY.md). They were generated for the project with GPT-6.3-Astra and are distributed under the project’s GPL-3.0 license.

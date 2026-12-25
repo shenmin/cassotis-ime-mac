@@ -29,9 +29,7 @@
 
 Cassotis IME for macOS (言泉输入法 macOS 版) is an experimental Chinese Pinyin input method for Apple silicon Macs. A native InputMethodKit / AppKit frontend communicates over IPC with a standalone Free Pascal engine process ported from [Cassotis IME for Windows](https://github.com/shenmin/cassotis-ime), using dictionaries built from [Cassotis Lexicon](https://github.com/shenmin/cassotis-lexicon). Candidate ranking runs entirely on the local CPU, powered by an in-house character-level language model. There are no ads, bundled programs, or cloud uploads—dictionaries, settings, and learned words remain strictly on your Mac.
 
-Version 2.12.0 (build 14) aligns with Cassotis IME and Cassotis Lexicon v2.12.0 and requires Apple silicon running macOS 14 or later. Download the [v2.12.0 installer](https://github.com/shenmin/cassotis-ime-mac/releases/download/v2.12.0/cassotis-ime-macos-2.12.0-arm64-installer-signed.dmg); read its [release notes](https://github.com/shenmin/cassotis-ime-mac/releases/tag/v2.12.0). See the [website](https://www.yanquan.org/mac) for a product overview, [COMPATIBILITY.md](COMPATIBILITY.md) for tested environments and known limitations, and the [version history](#version-history) below for release milestones.
-
-If you downloaded the earlier v2.12.0 installer, download it again and install over your existing copy.
+Version 2.13.0 (build 15) aligns with Cassotis IME and Cassotis Lexicon v2.13.0 and requires Apple silicon running macOS 14 or later. Download the [v2.13.0 installer](https://github.com/shenmin/cassotis-ime-mac/releases/download/v2.13.0/cassotis-ime-macos-2.13.0-arm64-installer-signed.dmg); read its [release notes](https://github.com/shenmin/cassotis-ime-mac/releases/tag/v2.13.0). See the [website](https://www.yanquan.org/mac) for a product overview, [COMPATIBILITY.md](COMPATIBILITY.md) for tested environments and known limitations, and the [version history](#version-history) below for release milestones.
 
 Project goals:
 - keep the macOS engine synchronized with each Windows release and verify parity on shared benchmark suites,
@@ -45,8 +43,8 @@ The Chinese name **言泉** (Yanquan, "Spring of Words") echoes both the prophet
 
 ## Features
 - **Native input method.** Built as an InputMethodKit input source with a non-activating AppKit candidate window that never steals focus from the active application. Composition, partial selection, and text commitment work across native Cocoa fields, WebKit, Chrome, Electron, and Terminal; secure password fields retain standard macOS behavior.
-- **Candidate window.** Two rows by default: a single unwrapped row of up to nine numbered candidates, paired with a persistent Tab completion bar showing the logo and version. Paging can expand the view to three candidate rows; number keys and Space select from the active row while mouse clicks select from any visible row. All characters for a single syllable remain reachable by paging, including readings with more than 256 characters. Clicking the small red `×` next to a learned word deletes it. Includes eight color themes, font sizes from 12 to 32 pt (14 pt default), and live preview. The window anchors to the start of the composition by default and can be set to follow the caret in Appearance. Optional `;` and `'` shortcuts select the second and third candidates (off by default; Double Pinyin finals take priority). Right-clicking the window opens a context menu for mode switching, Settings, and About without interrupting active input. Vertical layout lists one numbered candidate per row.
-- **Chinese/English mode.** Pressing Shift alone toggles between Chinese and English modes and briefly shows a 中/英 indicator near the caret (configurable in Appearance). Mode indicators also appear when switching to Cassotis or focusing a text field in English mode. Caps Lock can optionally replace Shift (currently without distinguishing short taps from long holds; see [configuration](CONFIGURATION.md)). Mode state is remembered per application by default. Pressing another key or clicking the mouse while holding the modifier cancels the toggle; the frontend detects this via system-wide event counts without inspecting key contents.
+- **Candidate window.** Two rows by default: a single unwrapped row of up to nine numbered candidates, paired with a persistent Tab completion bar showing the logo and version. Paging can expand the view to three candidate rows; number keys and Space select from the active row while mouse clicks select from any visible row. All characters for a single syllable remain reachable by paging, including readings with more than 256 characters. Clicking the small red `×` next to a learned word deletes it. Includes eleven themes plus System and Dark, font sizes from 12 to 32 pt (14 pt default), and live preview. The window anchors to the start of the composition by default and can be set to follow the caret in Appearance. Optional `;` and `'` shortcuts select the second and third candidates (off by default; Double Pinyin finals take priority). Right-clicking the window opens a context menu for mode switching, Settings, and About without interrupting active input. Vertical layout lists one numbered candidate per row.
+- **Chinese/English mode.** Pressing Shift alone toggles between Chinese and English modes and briefly shows a 中/英 indicator near the caret (configurable in Appearance). Mode indicators also appear when switching to Cassotis or focusing a text field in English mode. Caps Lock can optionally replace Shift (currently without distinguishing short taps from long holds; see [configuration](CONFIGURATION.md)). Set apps to start in English or opt into per-app mode memory. Pressing another key or clicking the mouse while holding the modifier cancels the toggle; the frontend detects this via system-wide event counts without inspecting key contents.
 - **English recognition.** In Chinese full-Pinyin, half-width mode, recognized English words and names (`pro`, `markdown`, `Effie`), capitalized inputs, and previously committed letter strings appear ahead of numbered candidates with their casing preserved. If the input has no full-word Chinese reading, the English candidate is selected by default so Space commits it directly; if it also matches a Chinese reading (`bug`, `mac`), the language model ranks the English token against Chinese candidates using preceding context. Arrow keys and the mouse move between English and Chinese candidates while Chinese selection numbers stay unchanged. Committing an English token records the preference without adding a user dictionary entry. Enabled by default and configurable in Settings; Double Pinyin retains standard Chinese parsing.
 - **One-key completion.** Displays at most one high-confidence continuation in the Tab bar, accepted with the configured completion key. Exact matches from the user and base dictionaries plus offline-vetted strong-transition completions appear immediately, followed by background language-model reranking using preceding context when available. During long-sentence input, it completes the current word or proposes the next phrase, hiding the prompt when confidence is low. Model predictions appear in the theme's accent color, whereas plain concatenations of already-typed words use the standard text color. Classical Chinese verses can be completed from their opening syllables, and entering a full line can prompt the following line (for example, 春眠不觉晓，处处闻啼鸟).
 - **Long sentences.** Lexicon-constrained path search constructs full-sentence candidates (for example `womenjintian` → `我们今天`) while retaining prefix candidates for step-by-step selection. The language model selects the top full-sentence candidates and—across simplified and traditional Chinese in both full and Double Pinyin—applies Pinyin-conditioned homophone correction using preceding context.
@@ -67,13 +65,14 @@ The Chinese name **言泉** (Yanquan, "Spring of Words") echoes both the prophet
   <em>Three-row candidate view, with selection numbers on the active row.</em>
 </p>
 
-## What's new in 2.12.0
+## What's new in 2.13.0
 
-- **Find a character without knowing its reading.** Type `uhs` for 十 using strokes, or `uniuniuniu` for 犇 using the readings of its three parts. Type `ubh` or `ucz` to see the keys and examples.
-- **Fix Pinyin in place.** Move by syllable with ← / → or by letter with Option + ← / →. Shift + ← / → changes candidates. In Double Pinyin, you can display `svji` as `sui ji` and still press Return for the original keys.
-- **Choose emoji next to matching words.** Up to two appear on each page. Selecting one commits only the emoji and leaves your learned words untouched. Turn suggestions off in General.
-- **Use Space for a short custom phrase.** Check “作为首选” for a single line of up to four characters. For example, bind `ee` to 嗯嗯 and press Space. Longer phrases still use the completion key.
-- **More context for continuous typing.** Sentence ranking and correction use up to 64 preceding characters in the current sentence. In apps that cannot supply context, the input method can use recent digits, letters and spaces until you move the caret, paste or undo.
+- **Fuzzy Pinyin keeps the language model on.** Cassotis tries the original spelling first. It can also repair one missing, extra, mistyped or transposed key in a long sentence. Choose a prefix and press Backspace to return to your original keystrokes.
+- **More natural phrases.** With `xiahaolema`, the engine now favors the common prefix 下好. Common split readings such as 图案 for `tuan` can move up the list. A new decision tree filters unlikely phrases assembled from three to five syllables.
+- **A keyboard-friendly symbol picker.** Type `u` and press Tab. Navigate with the arrow keys and insert repeatedly with Space, Return or a click. Double Pinyin and Wubi use Shift + U. Wubi users can disable automatic four-key commits to finish typing English words such as `bitcoin`.
+- **Five illustrated themes.** Preview 新茗, 花信, 月岭, 晴帆 and 鎏金 in Appearance. Optional Pinyin hints appear beside rare Wubi characters and fuzzy matches. The completion row stays clear.
+- **Automatic English in terminal apps.** Leaving a terminal restores the shared mode. Edit the list or opt into per-app memory in General. Upgrades preserve saved choices.
+- **More reliable macOS input.** Pressing Space during a late candidate update no longer reopens the window. Rapid keystrokes stay in order across InputMethodKit callbacks, switching fields protects the next composition, and idle sessions stop polling.
 
 ## Download and Install
 - **Download.** Download `cassotis-ime-macos-<version>-arm64-installer-signed.dmg` (~340 MB, including simplified/traditional base dictionaries and the language model) from [Releases](https://github.com/shenmin/cassotis-ime-mac/releases). Official disk images are signed with the Sunisoft Limited Developer ID and notarized by Apple.
@@ -107,7 +106,7 @@ See the [architecture document (Chinese)](docs/ARCHITECTURE.md) for process boun
 Pinyin conversion requires `cassotis-engine`. If an IPC request fails or times out, the frontend commits the last visible composition, passes the current key event through to the client app, and restarts the engine automatically. If model files are missing, dictionary lookup and candidate input continue without language-model reranking.
 
 ## Build and Install (Quick Start)
-Prerequisites: Apple silicon Mac, Free Pascal 3.2.2, Xcode Command Line Tools, and Python 3.11+ (Lazarus/LCL is not needed). Obtain the generated lexicon files from [Cassotis Lexicon v2.12.0](https://github.com/shenmin/cassotis-lexicon) and point `CASSOTIS_LEXICON_ROOT` to that directory (`/path/to/...` below is a placeholder):
+Prerequisites: Apple silicon Mac, Free Pascal 3.2.2, Xcode Command Line Tools, and Python 3.11+ (Lazarus/LCL is not needed). Obtain the generated lexicon files from [Cassotis Lexicon v2.13.0](https://github.com/shenmin/cassotis-lexicon) and point `CASSOTIS_LEXICON_ROOT` to that directory (`/path/to/...` below is a placeholder):
 
 ```sh
 ./scripts/check_environment.sh
@@ -125,10 +124,10 @@ Base dictionaries use schema-24 SQLite databases defined by [Cassotis Lexicon](h
 - core and character word lists: `dict_unihan_sc.txt`, `dict_unihan_tc.txt`, `dict_clean_sc.txt`, and `dict_clean_tc.txt` (`pinyin<TAB>text<TAB>weight`),
 - word transitions, completion priors and word frequencies from general text and conversation. The app also ships separate Wubi, stroke/component and emoji tables.
 
-During the build, each input file is verified against [data/lexicon-inputs.json](data/lexicon-inputs.json) before being imported into `dict_sc.db` and `dict_tc.db` inside the app bundle. The v2.12.0 dictionaries contain 276,919 simplified and 279,700 traditional reading entries (including single characters). User dictionaries, engine preferences, and learned data live under `~/Library/Application Support/CassotisIME/` and are never overwritten on app updates.
+During the build, each input file is verified against [data/lexicon-inputs.json](data/lexicon-inputs.json) before being imported into `dict_sc.db` and `dict_tc.db` inside the app bundle. The v2.13.0 dictionaries contain 279,561 simplified and 282,342 traditional reading entries (including single characters). User dictionaries, engine preferences, and learned data live under `~/Library/Application Support/CassotisIME/` and are never overwritten on app updates.
 
 ## Models and Ranking
-The macOS build uses the exact same language model and compact ranking components as Cassotis IME for Windows v2.12.0, with byte-identical model weights and identical compiled decision parameters.
+The macOS build uses the exact same language model and compact ranking components as Cassotis IME for Windows v2.13.0, with byte-identical model weights and identical compiled decision parameters.
 
 ### Character-level language model
 - **Unified local language model.** A custom-trained ~150M-parameter character-level autoregressive model (11 layers, 1,024 hidden size, 12,017-character vocabulary, int8 static quantization) serves every neural task: full-sentence scoring and Pinyin-conditioned homophone repair, contextual short-word and single-character ranking, out-of-vocabulary phrase composition, English-vs-Chinese candidate weighting, one-key completion reranking, and long-sentence Tab continuation. Earlier task-specific neural graphs have been retired.
@@ -160,14 +159,15 @@ In Traditional Chinese mode, candidates and context are mapped to simplified cha
 ## Benchmarks
 Methodology, corpus details, and scoring rules are documented in [BENCHMARK.md](BENCHMARK.md). The evaluation suites match Cassotis IME for Windows and are drawn from the author's novel [**Elegance in Timelessness** (永恒的舞动)](https://www.qidian.com/book/1037259117/), strictly disjoint from all training corpora. Version labels in the tables denote macOS releases.
 
-Current measurements were collected serially in native arm64 mode on an Apple M2 Pro (32 GiB RAM, macOS 27.2.1) using the simplified dictionary. The four existing suites use six model threads, and the new per-keystroke suite uses four character-model threads. Latencies are reported in milliseconds for the engine alone, excluding InputMethodKit, IPC, and UI rendering. Cross-run latency varies slightly with background system load; full results and methodology are in [BENCHMARK.md](BENCHMARK.md).
+Current measurements were collected serially in native arm64 mode on an Apple M2 Pro (16 GiB RAM, macOS 27.2.1) using the simplified dictionary. The four existing suites use six model threads, and the new per-keystroke suite uses four character-model threads. Latencies are reported in milliseconds for the engine alone, excluding InputMethodKit, IPC, and UI rendering. Cross-run latency varies slightly with background system load; full results and methodology are in [BENCHMARK.md](BENCHMARK.md).
 
-The tables compare macOS v2.12.0 and v2.11.0 on the same cases. Earlier rows retain the figures from their original releases. In the `v2.0.0` row, regular text shows the October 23 remeasurement of the original binary and Lexicon v2.2.0 on the corrected cases, italic text preserves the original release numbers, and a single value indicates no change. `v1.0.0` retains its historical figures. Full details and upstream reference counts appear in [BENCHMARK.md](BENCHMARK.md).
+The tables compare macOS v2.13.0 with v2.12.0. The new long-sentence and long-completion sets use standard er spelling for 19 erhua cases. Earlier rows retain the figures from their original releases. In the `v2.0.0` row, regular text shows the October 23 remeasurement of the original binary and Lexicon v2.2.0 on the corrected cases, italic text preserves the original release numbers, and a single value indicates no change. `v1.0.0` retains its historical figures. Full details and upstream reference counts appear in [BENCHMARK.md](BENCHMARK.md).
 
 ### Long Sentence Benchmark-16300
 
 | Version | Top1 | Top2 | Mean (ms) | P50 (ms) | P95 (ms) | Max (ms) |
 |---|---:|---:|---:|---:|---:|---:|
+| `v2.13.0` | 13948/16300 (85.57%) | 14854/16300 (91.13%) | 92.856 | 84 | 174 | 548 |
 | `v2.12.0` | 13928/16300 (85.45%) | 14832/16300 (90.99%) | 91.322 | 83 | 172 | 668 |
 | `v2.11.0` | 13879/16300 (85.15%) | 14795/16300 (90.77%) | 100.366 | 93 | 179 | 546 |
 | `v2.10.0` | 13871/16300 (85.10%) | 14790/16300 (90.74%) | 96.601 | 90 | 172 | 586 |
@@ -186,6 +186,7 @@ Accuracy is measured in deterministic mode without inference timeouts; latency i
 
 | Version | Top1 | Top2 | Contested Top1 | Contested Top2 | Mean (ms) | P50 (ms) | P95 (ms) | Max (ms) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `v2.13.0` | 63504/65000 (97.70%) | 64693/65000 (99.53%) | 10566/11685 (90.42%) | 11436/11685 (97.87%) | 7.046 | 6 | 18 | 48 |
 | `v2.12.0` | 63505/65000 (97.70%) | 64694/65000 (99.53%) | 10566/11685 (90.42%) | 11436/11685 (97.87%) | 7.087 | 6 | 18 | 207 |
 | `v2.11.0` | 63500/65000 (97.69%) | 64562/65000 (99.33%) | 10534/11685 (90.15%) | 11314/11685 (96.82%) | 7.866 | 6 | 21 | 65 |
 | `v2.10.0` | 63499/65000 (97.69%) | 64562/65000 (99.33%) | 10533/11685 (90.14%) | 11312/11685 (96.81%) | 7.489 | 5 | 20 | 145 |
@@ -204,6 +205,7 @@ Results above include preceding context. `Contested` denotes queries that map to
 
 | Version | Completion Hit | Avg Keys Saved | Stability | Keystroke P95 (ms) | Final P95 (ms) |
 | --- | --- | --- | --- | --- | --- |
+| `v2.13.0` | 10630/12831 (82.85%) | 2.658 | 2213/2272 (97.40%) | 2.413 | 21.771 |
 | `v2.12.0` | 10632/12831 (82.86%) | 2.658 | 2213/2272 (97.40%) | 2.383 | 20.195 |
 | `v2.11.0` | 10595/12831 (82.57%) | 2.657 | 2233/2287 (97.64%) | 2.087 | 21.419 |
 | `v2.10.0` | 10561/12831 (82.31%) | 2.642 | 2178/2234 (97.49%) | 2.103 | 19.068 |
@@ -222,6 +224,7 @@ The 65,000 short-word cases yield 12,831 completion opportunities. Average keys 
 
 | Version | Local Completion Hit | Predictive Prompt Coverage | Total Keys Saved | P95 (ms) |
 | --- | --- | --- | --- | --- |
+| `v2.13.0` | 4005/16300 (24.57%) | 16175/16300 (99.23%) | 9730 | 136 |
 | `v2.12.0` | 3981/16300 (24.42%) | 16160/16300 (99.14%) | 9681 | 140 |
 | `v2.11.0` | 3970/16300 (24.36%) | 16160/16300 (99.14%) | 9668 | 150 |
 | `v2.10.0` | 4011/16300 (24.61%) | 16215/16300 (99.48%) | 9835 | 154 |
@@ -234,12 +237,13 @@ The 65,000 short-word cases yield 12,831 completion opportunities. Average keys 
 | `v2.0.0` | 3771/16300 (23.13%)<br>*3768/16300 (23.12%)* | 16111/16300 (98.84%)<br>*16113/16300 (98.85%)* | 9303<br>*9293* | 143<br>*149* |
 | `v1.0.0` | 3539/16300 (21.71%) | 15812/16300 (97.01%) | 7539 | 131 |
 
-Each case omits the final four complete syllables and scores the single visible prediction. Production uses a 120 ms result deadline. With the deadline disabled, v2.12.0 has 3,982 hits and saves 9,683 keys. Coverage counts predictive hints. 他 and 她 count as equivalent at the same position.
+Each case omits the final four complete syllables and scores the single visible prediction. Production uses a 120 ms result deadline. With the deadline disabled, v2.13.0 has 4,005 hits and saves 9,730 keys. Coverage counts predictive hints. 他 and 她 count as equivalent at the same position.
 
 ### Contextual per-keystroke Tab benchmark (1,018 sentences)
 
 | Version | Keys saved | Correct hints | Tabs accepted | Key P95 (ms) | Hint P95 (ms) |
 | --- | --- | --- | --- | --- | --- |
+| `v2.13.0` | 12399/35563 (34.86%) | 3875/16788 (23.08%) | 3052 | 47.513 | 66.736 |
 | `v2.12.0` | 12403/35563 (34.88%) | 3873/16790 (23.07%) | 3049 | 49.185 | 68.230 |
 | `v2.11.0` | 11044/35563 (31.05%) | 3532/17718 (19.93%) | 2539 | 61.753 | 85.809 |
 | `v2.10.0` | 3986/35563 (11.21%) | 2090/11887 (17.58%) | 1163 | 77.318 | 115.708 |
@@ -254,7 +258,7 @@ Key options include:
 - per-rule fuzzy Pinyin toggles
 - candidates per page (3 to 9), paging and completion keys, and five individually toggleable action shortcuts
 - Chinese/English toggle key: Shift or Caps Lock (Shift by default)
-- per-application Chinese/English mode memory (enabled by default)
+- automatic English for Terminal and iTerm2, a customizable application list and optional per-app mode memory
 - English recognition in Chinese mode (enabled by default)
 - Remember recurring phrases for Tab completion (enabled by default).
 - automatic decimal point when typing a period after digits (enabled by default)
@@ -290,7 +294,6 @@ UI display preferences are stored in `UserDefaults` under `org.cassotis.inputmet
 - broaden compatibility testing across third-party macOS apps
 - reduce end-to-end keystroke-to-candidate latency, especially on long sentences
 
-
 ## Version History
 Major milestones of the macOS port and its ranking architecture. The corresponding Cassotis IME for Windows baseline is shown in parentheses; see the [changelog](CHANGELOG.md) and [GitHub Releases](https://github.com/shenmin/cassotis-ime-mac/releases) for complete release notes.
 
@@ -309,6 +312,8 @@ Major milestones of the macOS port and its ranking architecture. The correspondi
 **v2.6.0 (build 7, Windows v2.6.0): joint homophone repair and contextual short-word GBDT.** Combined Pinyin-conditioned repair with language-model joint scoring for long-sentence rewrites (including whole-word homophone swaps), introduced a dedicated contextual short-word GBDT, switched context-free single characters to modern frequency order, and appended two-syllable split prefix characters after full-syllable characters (such as `shu` under `shua`).
 
 **v2.7.0 (build 8, Windows v2.7.0): conversational adaptation and full scheme coverage.** Continued language-model training on everyday dialogue data and refit all six GBDT decision models, protecting high-frequency conversational defaults when no context is present. Extended phrase generation and sentence repair to Traditional Chinese and Double Pinyin, added contextual neural ranking for single characters, enabled second-pass sentence repair, and added Zhineng ABC Double Pinyin.
+
+**v2.13.0 (build 15).** Fuzzy Pinyin ranking, typo repair, symbol picker, illustrated themes, app-specific English and more reliable rapid input.
 
 **v2.12.0 (build 14).** Stroke and component input, editable Pinyin, emoji candidates and first-choice custom phrases. Candidates now appear above Spotlight. Learned words lose their delete button when the built-in dictionary includes the same word and reading.
 

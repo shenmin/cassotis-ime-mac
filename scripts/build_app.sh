@@ -23,7 +23,7 @@ xcrun clang++ -arch "$arch" -mmacosx-version-min=14.0 -std=c++20 -O2 -g \
     "$root/src/macos/EngineClient.cpp" "$root/src/macos/CandidatePanel.mm" \
     "$root/src/macos/InputSession.mm" "$root/src/macos/SettingsController.mm" "$root/src/macos/CustomPhraseEditor.mm" "$root/src/macos/LearnedWordsController.mm" \
     "$root/src/macos/CandidateAppearance.mm" "$root/src/macos/ShortcutRecorder.mm" \
-    "$root/src/macos/InputModePanel.mm" "$root/src/macos/RuntimeLog.mm" \
+    "$root/src/macos/InputModePanel.mm" "$root/src/macos/SymbolPanel.mm" "$root/src/macos/RuntimeLog.mm" \
     "$root/src/macos/main.mm" -o "$app/Contents/MacOS/Cassotis"
 if [[ -d "$app/Contents/MacOS/Cassotis.dSYM" ]]; then
     rm -rf "$root/build/$arch/symbols/Cassotis.dSYM"
@@ -41,6 +41,8 @@ cp "$root/resources/Info.plist" "$app/Contents/Info.plist"
 rm -f "$app/Contents/Resources/CassotisInputSource.pdf" \
     "$app/Contents/Resources/CassotisInputSourceTransparent.tiff" \
     "$app/Contents/Resources/CassotisInputSource.tiff"
+mkdir -p "$app/Contents/Resources/skins"
+cp "$root/resources/skins/"{tea-sprig,peach-blossom,moon-ridge,blue-sail,gilt-fans}.png "$app/Contents/Resources/skins/"
 cp "$root/resources/Cassotis.png" \
     "$root/resources/CassotisInputSourceRounded.tiff" "$app/Contents/Resources/"
 rsync -a "$root/third_party/lexicon/" "$app/Contents/Resources/licenses/lexicon/"

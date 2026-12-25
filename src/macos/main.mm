@@ -49,6 +49,7 @@
     NSMenuItem *item=[sender isKindOfClass:NSDictionary.class]?sender[kIMKCommandMenuItemName]:sender;
     [_session toggle:item.tag];
 }
+- (void)symbolsAction:(id)sender { (void)sender; [_session showSymbols]; }
 - (void)aboutAction:(id)sender {
     (void)sender;
     CassotisShowAboutPanel();
@@ -59,6 +60,8 @@
     // dispatches directly to the session, so keep these controller callbacks.
     NSMenu *menu=[_session modeMenuWithTarget:self action:@selector(modeAction:)];
     [menu addItem:NSMenuItem.separatorItem];
+    NSMenuItem *symbols=[[NSMenuItem alloc] initWithTitle:@"符号大全" action:@selector(symbolsAction:) keyEquivalent:@""];
+    symbols.target=self; [menu addItem:symbols];
     NSMenuItem *settings=[[NSMenuItem alloc] initWithTitle:@"设置…" action:@selector(showPreferences:) keyEquivalent:@""];
     settings.target=self; [menu addItem:settings];
     NSMenuItem *about=[[NSMenuItem alloc] initWithTitle:[@"关于" stringByAppendingString:CassotisShortName()]

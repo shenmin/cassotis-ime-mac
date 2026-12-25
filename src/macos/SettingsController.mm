@@ -84,7 +84,8 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
     NSSlider *_fontSize;
     NSTextField *_fontSizeLabel, *_status, *_punctuationSymbols;
     NSButton *_fullWidth, *_punctuation, *_decimalPeriod, *_fuzzy, *_retry, *_resetAppearance, *_logging, *_debugMode, *_rememberMode, *_autoEnglish;
-    NSButton *_wubiOrder, *_tabMemory, *_emojiCandidates, *_shuangpinFull;
+    NSTextField *_englishApplications;
+    NSButton *_wubiAutoCommit, *_readingHint, *_wubiOrder, *_tabMemory, *_emojiCandidates, *_shuangpinFull;
     NSTextField *_candidateKeyHint;
     NSButton *_importWords, *_exportWords, *_manageWords, *_clearLearning, *_modeHint, *_candidateAtStart;
     BOOL _importing;
@@ -162,7 +163,7 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
         backing:NSBackingStoreBuffered defer:NO];
     self=[super initWithWindow:window]; if(!self) return nil;
     NSString *version=CassotisDisplayVersion();
-    window.title=version.length?[NSString stringWithFormat:@"%@ (v%@) - 设置",CassotisProductName(),version]:[CassotisProductName() stringByAppendingString:@" - 设置"];
+    window.title=[CassotisShortName() stringByAppendingString:@" - 设置"];
     window.minSize=NSMakeSize(760,540); window.releasedWhenClosed=NO; window.delegate=self;
     window.autorecalculatesKeyViewLoop=YES; [window center];
     _sections=[NSMutableArray array]; _sectionNames=@[@"常规",@"外观",@"模糊拼音",@"按键",@"快捷键",@"自定义短语",@"高级"];
@@ -178,6 +179,11 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
     NSTableColumn *column=[[NSTableColumn alloc] initWithIdentifier:@"section"]; column.minWidth=100; column.width=130;
     [_navigation addTableColumn:column]; navigationScroll.documentView=_navigation;
     NSTextField *brand=[NSTextField labelWithString:CassotisShortName()]; brand.font=[NSFont systemFontOfSize:15 weight:NSFontWeightSemibold];
+    brand.accessibilityIdentifier=@"settings-brand";
+    NSTextField *subtitle=[NSTextField labelWithString:version.length?
+        [NSString stringWithFormat:@"设置 · v%@",version]:@"设置"];
+    subtitle.font=[NSFont systemFontOfSize:12]; subtitle.textColor=NSColor.secondaryLabelColor;
+    subtitle.accessibilityIdentifier=@"settings-version";
     NSButton *website=[[CassotisWebsiteButton alloc] initWithFrame:NSZeroRect];
     website.title=[CassotisWebsiteURL().host stringByAppendingString:CassotisWebsiteURL().path];
     website.target=self; website.action=@selector(openWebsite:);
@@ -189,7 +195,8 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
     website.accessibilityIdentifier=@"settings-website"; website.accessibilityLabel=@"言泉输入法官网";
     website.accessibilityRole=NSAccessibilityLinkRole; website.accessibilityURL=CassotisWebsiteURL();
     website.accessibilityHelp=CassotisWebsiteURL().absoluteString;
-    [root addSubview:sidebar]; [sidebar addSubview:brand]; [sidebar addSubview:navigationScroll]; [sidebar addSubview:website];
+    [root addSubview:sidebar]; [sidebar addSubview:brand]; [sidebar addSubview:subtitle];
+    [sidebar addSubview:navigationScroll]; [sidebar addSubview:website];
     _scroll=[[NSScrollView alloc] init]; _scroll.hasVerticalScroller=YES; _scroll.autohidesScrollers=YES;
     _scroll.drawsBackground=NO; _scroll.accessibilityIdentifier=@"settings-scroll";
     CassotisSettingsDocument *document=[[CassotisSettingsDocument alloc] init]; document.translatesAutoresizingMaskIntoConstraints=NO;
@@ -201,15 +208,18 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
     NSButton *close=[NSButton buttonWithTitle:@"关闭" target:window action:@selector(performClose:)];
     NSView *footer=[[NSView alloc] init]; [root addSubview:footer];
     [footer addSubview:_status]; [footer addSubview:_retry]; [footer addSubview:close];
-    for(NSView *v in @[sidebar,brand,navigationScroll,website,_scroll,footer,_status,_retry,close]) v.translatesAutoresizingMaskIntoConstraints=NO;
+    for(NSView *v in @[sidebar,brand,subtitle,navigationScroll,website,_scroll,footer,_status,_retry,close]) v.translatesAutoresizingMaskIntoConstraints=NO;
     [NSLayoutConstraint activateConstraints:@[[sidebar.leadingAnchor constraintEqualToAnchor:root.leadingAnchor],
         [sidebar.widthAnchor constraintEqualToConstant:172], [sidebar.topAnchor constraintEqualToAnchor:root.topAnchor],
         [sidebar.bottomAnchor constraintEqualToAnchor:root.bottomAnchor],
         [brand.leadingAnchor constraintEqualToAnchor:sidebar.leadingAnchor constant:20],
         [brand.topAnchor constraintEqualToAnchor:sidebar.topAnchor constant:24],
+        [subtitle.leadingAnchor constraintEqualToAnchor:brand.leadingAnchor],
+        [subtitle.topAnchor constraintEqualToAnchor:brand.bottomAnchor constant:3],
+        [subtitle.trailingAnchor constraintLessThanOrEqualToAnchor:sidebar.trailingAnchor constant:-12],
         [navigationScroll.leadingAnchor constraintEqualToAnchor:sidebar.leadingAnchor constant:8],
         [navigationScroll.trailingAnchor constraintEqualToAnchor:sidebar.trailingAnchor constant:-8],
-        [navigationScroll.topAnchor constraintEqualToAnchor:brand.bottomAnchor constant:20],
+        [navigationScroll.topAnchor constraintEqualToAnchor:subtitle.bottomAnchor constant:14],
         [navigationScroll.bottomAnchor constraintEqualToAnchor:website.topAnchor constant:-16],
         [website.leadingAnchor constraintEqualToAnchor:brand.leadingAnchor],
         [website.trailingAnchor constraintEqualToAnchor:sidebar.trailingAnchor constant:-20],
@@ -249,9 +259,22 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
     // A frontend preference, not engine state: it gates behaviour that lives
     // entirely in the input method process, so it stays editable when the
     // engine is unavailable and is never sent over IPC.
-    _rememberMode=[self check:@"按应用记住中英文状态" identifier:@"remember-input-mode"];
+    _readingHint=[self check:@"生僻字后显示拼音" identifier:@"candidate-reading-hint"];
+    _readingHint.toolTip=@"在五笔生僻字和模糊音匹配的单字后显示读音。";
+    _englishApplications=[[CassotisSettingsTextField alloc] init];
+    _englishApplications.delegate=self; _englishApplications.target=self;
+    _englishApplications.action=@selector(englishApplicationsCommitted:);
+    _englishApplications.accessibilityIdentifier=@"english-applications";
+    _englishApplications.placeholderString=@"留空即关闭自动切换";
+    _englishApplications.cell.usesSingleLineMode=YES;
+    _englishApplications.cell.scrollable=YES;
+    [_englishApplications.widthAnchor constraintEqualToConstant:342].active=YES;
+    _rememberMode=[self check:@"每个应用分别记住中英文状态" identifier:@"remember-input-mode"];
     _rememberMode.action=@selector(rememberModeChanged:);
-    [self section:@"常规" views:@[[self card:@[[self row:@"语言" control:_dictionary],[self row:@"输入方案" control:_scheme],_wubiOrder,_shuangpinFull,_autoEnglish,_emojiCandidates,_fullWidth,_rememberMode]],
+    [self section:@"常规" views:@[[self card:@[[self row:@"语言" control:_dictionary],[self row:@"输入方案" control:_scheme],_wubiOrder,_shuangpinFull,_autoEnglish,_emojiCandidates,_readingHint,_fullWidth]],
+        [self card:@[[NSTextField labelWithString:@"按应用切换"],[self row:@"自动切到英文" control:_englishApplications],
+            [self hint:@"填写应用名称或套装标识符，用逗号分隔。离开这些应用时恢复原来的中英文状态。清空列表可关闭自动切换。"],
+            _rememberMode]],
         [self card:@[_punctuation,_decimalPeriod,[self row:@"保持半角的符号" control:_punctuationSymbols],[self row:@"标点预设" control:_punctuationPreset]]],
         [self hint:@"空格或数字选词，Enter 提交原始按键，Esc 取消。← / → 按音节移动，配合 Option 按字母移动，配合 Shift 切换候选。单按 Shift 切换中英文。"]]];
 
@@ -281,7 +304,7 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
     NSButton *resetAppearance=[NSButton buttonWithTitle:@"恢复默认外观" target:self action:@selector(resetAppearance:)];
     _resetAppearance=resetAppearance;
     [self section:@"外观" views:@[[self card:@[[self row:@"候选字体" control:_fontFamily],[self row:@"大小" control:sizeControls],
-        [self row:@"配色" control:_theme],[self row:@"每页候选" control:_pageSize],[self row:@"候选排列" control:_candidateLayout],_candidateAtStart,_modeHint,
+        [self row:@"主题" control:_theme],[self row:@"每页候选" control:_pageSize],[self row:@"候选排列" control:_candidateLayout],_candidateAtStart,_modeHint,
         [self hint:@"切换到言泉或切换中英文时显示当前状态；英文模式下进入输入框也会提示。"]]],
         [self hint:@"预览"],_preview,[self row:@"" control:resetAppearance]]];
 
@@ -321,6 +344,8 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
     _pageKeys=[self popup:@[@"− / =",@"[ / ]",@", / .",@"Shift + Tab / Tab",@"分号 / 单引号"] identifier:@"candidate-page-keys"];
     _secondThirdKeys=[self popup:@[@"不使用",@"分号 / 单引号",@"− / =", @"[ / ]", @", / ."] identifier:@"second-third-candidate-keys"];
     _selectCharacterKeys=[self popup:@[@"不使用",@"[ 首字 / ] 末字",@"− / =",@", / .",@"分号 / 单引号"] identifier:@"select-character-keys"];
+    _wubiAutoCommit=[self check:@"五笔四码唯一时自动上屏，第五码顶字" identifier:@"wubi-auto-commit"];
+    _wubiAutoCommit.toolTip=@"关闭后按空格、数字或标点确认，便于五笔混输时完整键入英文单词。";
     _tabMemory=[self check:@"记住打过的话" identifier:@"tab-memory"];
     _completionKey=[self popup:@[@"Tab",@"反引号 `"] identifier:@"completion-key"];
     _candidateKeyHint=[self hint:@""];
@@ -328,7 +353,7 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
     [self section:@"按键" views:@[[self card:@[[self row:@"候选翻页" control:_pageKeys],
         [self row:@"第二、第三候选" control:_secondThirdKeys],
         [self row:@"以词定字" control:_selectCharacterKeys],
-        [self row:@"一键补全" control:_completionKey],_tabMemory]],
+        [self row:@"一键补全" control:_completionKey],_tabMemory,_wubiAutoCommit]],
         [self hint:@"有候选时，二三候选键分别选择第二、第三项，以词定字键分别取当前候选的首字、末字。"],
         _candidateKeyHint]];
     [self section:@"快捷键" views:@[[self card:shortcutRows],
@@ -459,7 +484,8 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
     [self updatePreview];
 }
 - (void)controlTextDidEndEditing:(NSNotification *)notification {
-    if(notification.object==_fontFamily) [self fontCommitted:nil];
+    if(notification.object==_englishApplications) [self englishApplicationsCommitted:nil];
+    else if(notification.object==_fontFamily) [self fontCommitted:nil];
     else if(notification.object==_punctuationSymbols) [self punctuationCommitted:nil];
 }
 - (void)updatePunctuationControls {
@@ -558,12 +584,19 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
     }
     _saving=NO;
 }
+- (void)englishApplicationsCommitted:(id)sender {
+    (void)sender;
+    if(_loading) return;
+    CassotisSetEnglishApplications(_englishApplications.stringValue);
+    _englishApplications.stringValue=CassotisEnglishApplications();
+    _status.stringValue=@"已保存，下次切换应用时生效。";
+}
 - (void)rememberModeChanged:(NSButton *)sender {
     if(_loading) return;
     CassotisSetRememberInputModeEnabled(sender.state==NSControlStateValueOn);
     _status.stringValue=sender.state==NSControlStateValueOn
         ?@"已保存：各应用分别记住上次的中英文状态。"
-        :@"已保存：中英文状态在全部应用间保持统一。";
+        :@"已保存，列表外的应用共用中英文状态。";
 }
 - (void)loggingChanged:(NSButton *)sender {
     if(_loading) return;
@@ -626,6 +659,7 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
 }
 - (void)reloadSettings {
     _loading=YES; _ready=NO; CassotisStartEngine(); cassotis::EngineClient engine;
+    _englishApplications.stringValue=CassotisEnglishApplications();
     _rememberMode.state=CassotisRememberInputModeEnabled()?NSControlStateValueOn:NSControlStateValueOff;
     _modeHint.state=CassotisInputModeHintEnabled()?NSControlStateValueOn:NSControlStateValueOff;
     _candidateAtStart.state=CassotisCandidateAtInputStartEnabled()?NSControlStateValueOn:NSControlStateValueOff;
@@ -637,6 +671,7 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
         _shuangpinFull.state=_state.shuangpinFullPinyin;
         _autoEnglish.state=_state.autoEnglish?NSControlStateValueOn:NSControlStateValueOff;
         _punctuationSymbols.stringValue=[NSString stringWithUTF8String:_state.punctuationASCII.c_str()];
+        _readingHint.state=_state.candidateReadingHint; _wubiAutoCommit.state=_state.wubiAutoCommit;
         [_scheme selectItemAtIndex:_state.wubiMixed?8:_state.scheme]; _wubiOrder.state=_state.wubiContextOrder; _tabMemory.state=_state.tabMemory; [_dictionary selectItemAtIndex:_state.dictionary];
         [_pageKeys selectItemAtIndex:_state.pageKeys]; [_completionKey selectItemAtIndex:_state.completionKey];
         [_secondThirdKeys selectItemAtIndex:_state.secondThirdKeys];
@@ -663,7 +698,7 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
     }
     _fontSize.doubleValue=best; _loading=NO;
     // Do not present placeholder engine state as editable user preferences.
-    for(NSControl *control in @[_scheme,_dictionary,_emojiCandidates,_pageKeys,_completionKey,_tabMemory,_secondThirdKeys,_selectCharacterKeys,_pageSize,_theme,_fontSize,
+    for(NSControl *control in @[_scheme,_dictionary,_readingHint,_wubiAutoCommit,_emojiCandidates,_pageKeys,_completionKey,_tabMemory,_secondThirdKeys,_selectCharacterKeys,_pageSize,_theme,_fontSize,
         _fontFamily,_fullWidth,_punctuation,_fuzzy,_resetAppearance,_candidateLayout,_autoEnglish,_debugMode]) control.enabled=_ready;
     _decimalPeriod.enabled=_ready && _punctuation.state!=0;
     [self updateSchemeControls];
@@ -703,6 +738,7 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
     state.emojiCandidates=_emojiCandidates.state!=0;
     state.shuangpinFullPinyin=_shuangpinFull.state!=0;
     state.autoEnglish=_autoEnglish.state!=0;
+    state.candidateReadingHint=_readingHint.state!=0; state.wubiAutoCommit=_wubiAutoCommit.state!=0;
     state.wubiMixed=_scheme.indexOfSelectedItem==8; state.wubiContextOrder=_wubiOrder.state!=0; state.tabMemory=_tabMemory.state!=0;
     state.scheme=state.wubiMixed?0:(uint8_t)_scheme.indexOfSelectedItem; state.dictionary=state.wubiMixed?0:(uint8_t)_dictionary.indexOfSelectedItem;
     state.pageKeys=(uint8_t)_pageKeys.indexOfSelectedItem; state.completionKey=(uint8_t)_completionKey.indexOfSelectedItem;

@@ -1,8 +1,8 @@
 # Compatibility
 
-Version 2.12.0 (build 14) targets Apple silicon Macs running macOS 14 or later. The build environment is macOS 27.2.1 on an Apple M2 Pro with Xcode 27.2 and Free Pascal 3.2.2.
+Version 2.13.0 (build 15) targets Apple silicon Macs running macOS 14 or later. The build environment is macOS 27.2.1 on an Apple M2 Pro with Xcode 27.3 and Free Pascal 3.2.2.
 
-Build 14 fixes candidate placement in Spotlight and the delete button for learned words included in the dictionary. It passed 1,284 core tests. The [benchmark tables](BENCHMARK.md) use the full measurements from the first v2.12.0 build.
+The symbol picker uses a nonactivating AppKit panel and inserts through the current InputMethodKit client. In General, Terminal and iTerm2 initially enter English. Users can clear or edit the list and enable per-application memory.
 
 Emoji candidates use Apple Color Emoji. macOS 14.0–14.3 uses mappings up to Emoji 15.0. macOS 14.4 and later use mappings up to Emoji 15.1. Use Option + Left or Right to move one letter at a time while editing Pinyin. Terminal draws the caret using the cursor style in its active profile.
 

@@ -63,7 +63,7 @@ static bool sameCandidate(const Candidate &a,const Candidate &b) {
     return a.text==b.text && a.comment==b.comment && a.source==b.source && a.kind==b.kind && a.deletable==b.deletable;
 }
 Result decodeResult(const Bytes &data) {
-    Reader r(data); auto version=r.schema(); require(version>=1 && version<=10,"Unsupported result schema"); Result v;
+    Reader r(data); auto version=r.schema(); require(version>=1 && version<=11,"Unsupported result schema"); Result v;
     auto handled=r.u8(); require(handled<=1 && r.u16()==0,"Invalid result flags"); v.handled=handled;
     auto flags=r.u8(); require((flags&~1)==0,"Invalid result flags"); v.pending=flags&1;
     v.selected=int32_t(r.u32()); v.page=int32_t(r.u32()); v.pages=int32_t(r.u32()); auto error=r.u32();
@@ -87,7 +87,7 @@ Result decodeResult(const Bytes &data) {
     }
     if(version>=3) {
         auto source=r.u8();
-        require((source>0 || version>=4) && source<=uint8_t(CompletionSource::SyllableCompletion) &&
+        require((source>0 || version>=4) && source<=uint8_t(CompletionSource::SymbolPanel) &&
             ((source==0)==v.completion.empty()) &&
             r.u8()==0 && r.u16()==0,"Invalid completion source");
         v.completionSource=CompletionSource(source);
@@ -144,8 +144,16 @@ Result decodeResult(const Bytes &data) {
             require(c<0xf0 || caret!=units+1,"Preedit caret splits a surrogate pair");
             units+=c>=0xf0?2:1;
         }
-        require(caret<=units,"Invalid preedit caret");
+        require(caret<=units || (version>=11 && caret==UINT32_MAX),"Invalid preedit caret");
         v.preeditCaret=int32_t(caret);
+    }
+    if(version>=11) {
+        auto open=r.u8(); require(open<=1,"Invalid symbol panel action");
+        v.openSymbolPanel=open;
+        for(auto &row:v.candidatePages) {
+            for(auto &candidate:row.candidates) candidate.reading=r.string();
+            if(row.page==v.page) v.candidates=row.candidates;
+        }
     }
     r.end(); require(v.selected>=-1 && v.selected<int32_t(count),"Invalid candidate selection");
     require(v.page>=0 && v.pages>=0 && (v.pages==0 || v.page<v.pages),"Invalid candidate page");
@@ -194,7 +202,7 @@ bool candidatePhraseAllowed(const std::string &text) {
 }
 Bytes encodeState(const State &settings) {
     State s=settings; normalizeInputSettings(s);
-    Writer w; w.schema(s.includesCustomPhrases?21:20); w.u8(s.mode); w.u8(s.dictionary); w.u8(s.scheme); w.u8(s.flags);
+    Writer w; w.schema(s.includesCustomPhrases?23:22); w.u8(s.mode); w.u8(s.dictionary); w.u8(s.scheme); w.u8(s.flags);
     w.u32(s.fuzzy); w.u8(s.pageKeys); w.u8(s.completionKey); w.u8(s.pageSize); w.u8(0);
     for(auto &k:s.shortcuts) { w.u16(k.key); w.u8(k.modifiers); w.u8(0); }
     uint8_t disabled=0; for(int i=0;i<5;++i) if(s.shortcuts[i].disabled) disabled|=1<<i;
@@ -212,10 +220,11 @@ Bytes encodeState(const State &settings) {
     w.u8(s.selectCharacterKeys); w.u8(0); w.u16(0);
     w.u8(s.wubiMixed); w.u8(s.wubiContextOrder); w.u16(0); w.u8(s.tabMemory);
     w.u8(s.emojiCandidates); w.u8(s.shuangpinFullPinyin);
+    w.u8(s.wubiAutoCommit); w.u8(s.candidateReadingHint);
     return w.data;
 }
 State decodeState(const Bytes &data) {
-    Reader r(data); auto schema=r.schema(); require(schema>=4 && schema<=21,"Unsupported state schema"); State s;
+    Reader r(data); auto schema=r.schema(); require(schema>=4 && schema<=23,"Unsupported state schema"); State s;
     s.includesCustomPhrases=schema>=9 && (schema%2)==1;
     s.mode=r.u8(); s.dictionary=r.u8(); s.scheme=r.u8(); s.flags=r.u8(); s.fuzzy=r.u32();
     s.pageKeys=r.u8(); s.completionKey=r.u8(); s.pageSize=r.u8(); require(r.u8()==0,"Invalid state flags");
@@ -262,6 +271,11 @@ State decodeState(const Bytes &data) {
         auto emoji=r.u8(),full=r.u8();
         require(emoji<=1 && full<=1,"Invalid display preferences");
         s.emojiCandidates=emoji; s.shuangpinFullPinyin=full;
+    }
+    if(schema>=22) {
+        auto automatic=r.u8(),reading=r.u8();
+        require(automatic<=1 && reading<=1,"Invalid Wubi or reading preference");
+        s.wubiAutoCommit=automatic; s.candidateReadingHint=reading;
     }
     r.end(); require(s.mode<=1 && s.dictionary<=1 && s.scheme<=7 && !(s.flags&~(schema>=14?127:schema>=7?63:schema>=6?31:15)) && (s.flags&80)!=80 &&
         s.pageKeys<=(schema>=16?4:3) && s.completionKey<=1 && s.pageSize>=3 && s.pageSize<=9,"Invalid state values");

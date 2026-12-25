@@ -31,16 +31,17 @@ struct Candidate {
     std::string text, comment;
     uint8_t source = 0, kind = 0;
     bool deletable = false;
+    std::string reading{};
 };
 struct CandidatePage {
     int32_t page = 0;
     std::vector<Candidate> candidates;
 };
 struct PreeditWarning { uint32_t start = 0, length = 0; uint8_t kind = 0; };
-enum class CompletionSource : uint8_t { None, UserExact, BaseExact, Transition, LongTransition, LongNeural, DocumentCopy, ExactTailFallback, CustomPhrase, Wubi, Address, TypedMemory, SyllableCompletion };
+enum class CompletionSource : uint8_t { None, UserExact, BaseExact, Transition, LongTransition, LongNeural, DocumentCopy, ExactTailFallback, CustomPhrase, Wubi, Address, TypedMemory, SyllableCompletion, SymbolPanel };
 enum class LeftContextSource : uint8_t { None, Segment, Document, Session };
 struct Result {
-    bool handled = false, pending = false, vertical = false;
+    bool handled = false, pending = false, vertical = false, openSymbolPanel = false;
     int32_t selected = -1, page = 0, pages = 0;
     int32_t preeditCaret = -1; // UTF-16 units in the displayed preedit.
     std::string commit, preedit, query, completion, firstCandidateWubiCode;
@@ -73,6 +74,7 @@ struct State {
     std::string punctuationASCII = "-#*+_=`~[]<>|@";
     bool autoEnglish = true;
     bool wubiMixed = false, wubiContextOrder = true, tabMemory = true;
+    bool wubiAutoCommit = true, candidateReadingHint = true;
     bool emojiCandidates = true, shuangpinFullPinyin = false;
     bool includesCustomPhrases = true;
     std::vector<CustomPhrase> customPhrases;

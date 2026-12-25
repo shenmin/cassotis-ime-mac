@@ -418,6 +418,7 @@ function TncUserDictionary.LoadEngineState(out state: TncEngineState): Boolean;
 const
     c_query = 'SELECT key, value FROM meta WHERE key IN (' +
         '''setting.pinyin_scheme'', ''setting.dictionary_variant'', ' +
+        '''setting.wubi_auto_commit'', ''setting.candidate_reading_hint'', ' +
         '''setting.wubi_mixed'', ''setting.wubi_context_order'', ''setting.tab_memory'', ''setting.shuangpin_full_pinyin'', ''setting.emoji_candidates'', ' +
         '''setting.full_width_mode'', ' +
         '''setting.punctuation_full_width'', ' +
@@ -511,6 +512,10 @@ begin
                 state.emoji_candidates := setting_value <> 0
             else if key_name = 'setting.wubi_context_order' then
                 state.wubi_context_order := setting_value <> 0
+            else if key_name = 'setting.wubi_auto_commit' then
+                state.wubi_auto_commit := setting_value <> 0
+            else if key_name = 'setting.candidate_reading_hint' then
+                state.candidate_reading_hint := setting_value <> 0
             else if key_name = 'setting.fuzzy_pinyin_enabled' then
                 state.fuzzy_pinyin_enabled := setting_value <> 0
             else if (key_name = 'setting.fuzzy_pinyin_rules') and
@@ -637,6 +642,8 @@ begin
         ExecutePairStatement(c_upsert_setting, 'setting.shuangpin_full_pinyin', IntToStr(Ord(stored.shuangpin_full_pinyin))) and
         ExecutePairStatement(c_upsert_setting, 'setting.emoji_candidates', IntToStr(Ord(stored.emoji_candidates))) and
         ExecutePairStatement(c_upsert_setting, 'setting.wubi_context_order', IntToStr(Ord(stored.wubi_context_order))) and
+        ExecutePairStatement(c_upsert_setting, 'setting.wubi_auto_commit', IntToStr(Ord(stored.wubi_auto_commit))) and
+        ExecutePairStatement(c_upsert_setting, 'setting.candidate_reading_hint', IntToStr(Ord(stored.candidate_reading_hint))) and
         ExecutePairStatement(c_upsert_setting,
         'setting.dictionary_variant', UTF8Decode(IntToStr(
         Ord(stored.dictionary_variant)))) and
