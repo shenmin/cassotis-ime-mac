@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/macos-preview.png" alt="Native macOS candidate windows and Tab completions in the light, jade and dark themes" width="600">
+  <img src="docs/images/macos-preview.png" alt="macOS candidate windows and Tab completions in the 晴白, 晴帆 and 月岭 themes" width="600">
 </p>
 
 **[Website: www.yanquan.org](https://www.yanquan.org)** | English | [简体中文](README.zh-Hans.md) | [繁體中文](README.zh-Hant.md) | [Windows version](https://github.com/shenmin/cassotis-ime) | [Linux version](https://github.com/shenmin/cassotis-ime-linux)
@@ -60,9 +60,15 @@ The Chinese name **言泉** (Yanquan, "Spring of Words") echoes both the prophet
 - **Offline by design.** Runs locally without network access or GPU usage. Keystrokes entered while the engine starts are buffered and processed once ready; if the language model is still loading or unavailable, dictionary-based input continues normally without neural reranking.
 
 <p align="center">
-  <img src="docs/images/macos-three-row-candidates.png" alt="Three-row candidate window with the second row active" width="560">
+  <img src="docs/images/macos-three-row-candidates.png" alt="Three rows of candidates in the 晴帆 theme with the middle row highlighted" width="512">
   <br>
-  <em>Three-row candidate view, with selection numbers on the active row.</em>
+  <em>When paging expands the list to three rows, number keys select from the highlighted row.</em>
+</p>
+
+<p align="center">
+  <img src="docs/images/macos-symbols.png" alt="Symbol picker in the 晴帆 theme with Special Symbols selected on the left and a grid of symbols on the right" width="506">
+  <br>
+  <em>Symbol picker (符号大全) in the 晴帆 theme. Use ↑ and ↓ to switch categories and → to enter the grid.</em>
 </p>
 
 ## What's new in 2.13.0

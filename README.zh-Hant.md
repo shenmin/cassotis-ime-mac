@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/macos-preview.png" alt="言泉輸入法 macOS 版晴白、青瓷與靛夜主題的候選視窗和 Tab 補全展示" width="600">
+  <img src="docs/images/macos-preview.png" alt="言泉輸入法 macOS 版在晴白、晴帆和月嶺主題下的候選視窗與 Tab 補全" width="600">
 </p>
 
 **[官方網站 www.yanquan.org](https://www.yanquan.org)** | [English](README.md) | [簡體中文](README.zh-Hans.md) | 繁體中文 | [Windows 版](https://github.com/shenmin/cassotis-ime) | [Linux 版](https://github.com/shenmin/cassotis-ime-linux)
@@ -60,9 +60,15 @@ Cassotis IME macOS 版（言泉輸入法 macOS 版）是一款面向 Apple 晶�
 - **完全本機**：全程離線執行，無需連網或 GPU。引擎啟動期間的按鍵會自動暫存並在就緒後照常轉換；語言模型尚未載入完成或無法使用時，基礎詞庫候選仍可正常輸入，僅跳過模型重排。
 
 <p align="center">
-  <img src="docs/images/macos-three-row-candidates.png" alt="三行展開的候選視窗，第二行為目前行" width="560">
+  <img src="docs/images/macos-three-row-candidates.png" alt="晴帆主題的三行候選視窗，第二行反白顯示" width="512">
   <br>
-  <em>三行展開候選視窗，目前行顯示選詞編號。</em>
+  <em>翻頁展開三行後，按數字鍵選擇反白行中的候選詞。</em>
+</p>
+
+<p align="center">
+  <img src="docs/images/macos-symbols.png" alt="晴帆主題的符號大全，左側選取「特殊符號」，右側顯示符號格" width="506">
+  <br>
+  <em>符號大全（晴帆主題）。用 ↑ ↓ 切換分類，按 → 進入符號區。</em>
 </p>
 
 ## 2.13.0 的改進
