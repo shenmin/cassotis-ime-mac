@@ -5,7 +5,7 @@
 - **Fuzzy Pinyin keeps the language model on.** Cassotis tries the original spelling first. It can also repair one missing, extra, mistyped or transposed key in a long sentence. Choose a prefix and press Backspace to return to your original keystrokes.
 - **More natural phrases.** With `xiahaolema`, the engine now favors the common prefix 下好. Common split readings such as 图案 for `tuan` can move up the list. A new decision tree filters unlikely phrases assembled from three to five syllables.
 - **A keyboard-friendly symbol picker.** Type `u` and press Tab. Navigate with the arrow keys and insert repeatedly with Space, Return or a click. Double Pinyin and Wubi use Shift + U. Wubi users can disable automatic four-key commits to finish typing English words such as `bitcoin`.
-- **Five illustrated themes.** Preview 新茗, 花信, 月岭, 晴帆 and 鎏金 in Appearance. Optional Pinyin hints appear beside rare Wubi characters and fuzzy matches. The completion row stays clear.
+- **Five illustrated themes.** Preview 新茗, 花信, 月岭, 晴帆 and 鎏金 in Appearance. Artwork fills spare space in the completion row and disappears when space is tight. Switching themes keeps the window the same size. Optional Pinyin hints appear beside rare Wubi characters and fuzzy matches.
 - **Automatic English in terminal apps.** Leaving a terminal restores the shared mode. Edit the list or opt into per-app memory in General. Upgrades preserve saved choices.
 - **More reliable macOS input.** Pressing Space during a late candidate update no longer reopens the window. Rapid keystrokes stay in order across InputMethodKit callbacks, switching fields protects the next composition, and idle sessions stop polling.
 - Settings shows the version below the app name in the sidebar.

@@ -623,24 +623,10 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
     CGFloat size=[self selectedFontSize];
     _fontSizeLabel.stringValue=[NSString stringWithFormat:@"%g 点%@",size,size==14?@"（默认）":@""];
     _fontSize.accessibilityValueDescription=_fontSizeLabel.stringValue;
-    // Start with the Windows preview and extend it for every supported page
-    // size. These are display samples, never learned/removable user words.
+    // Match the Windows sample. This single page never enters paging mode.
     cassotis::Result result; result.preedit="luoxiayu"; result.selected=0; result.pages=1;
-    const char *samples[]={"落霞","落下","落","洛","罗","络","骆","珞","螺"};
-    NSInteger count=MIN(9,MAX(3,_pageSize.indexOfSelectedItem+3));
-    for(NSInteger i=0;i<count;++i) result.candidates.push_back({samples[i],"",0,0,false});
+    result.candidates={{"落霞",""},{"落下",""},{"落",""}};
     result.vertical=_candidateLayout.indexOfSelectedItem==2;
-    if(_candidateLayout.indexOfSelectedItem==1) {
-        result.pages=3; result.page=1;
-        const char *extra[][9]={{"罗夏","洛下","落花","落雪","落日","落叶","落笔","落定","落幕"},
-                              {"落座","落地","落款","落脚","落成","落户","落实","落伍","落单"}};
-        for(int row=0;row<3;++row) {
-            cassotis::CandidatePage page; page.page=row;
-            if(row==1) page.candidates=result.candidates;
-            else for(NSInteger i=0;i<count;++i) page.candidates.push_back({extra[row/2][i],"",0,0,false});
-            result.candidatePages.push_back(page);
-        }
-    }
     result.completion="落霞与孤鹜齐飞";
     result.completionSource=cassotis::CompletionSource::BaseExact;
     CGFloat width=_preview.bounds.size.width?:500;
@@ -649,7 +635,9 @@ BOOL CassotisSettingsFieldKey(NSControl *control,NSEvent *event) {
     for(NSView *view in [_preview.subviews copy]) [view removeFromSuperview];
     [_preview addSubview:content];
     NSSize fitting=content.fittingSize; _previewHeight.constant=fitting.height;
-    [content setFrame:NSMakeRect(0,0,MIN(width,fitting.width),fitting.height)];
+    // Fill the horizontal preview so the illustration has room next to Tab.
+    // A vertical sample keeps the natural width of a floating candidate list.
+    [content setFrame:NSMakeRect(0,0,result.vertical?fitting.width:width,fitting.height)];
 }
 - (void)resetAppearance:(id)sender {
     (void)sender; _fontSize.doubleValue=1; _fontFamily.stringValue=@"PingFang SC";

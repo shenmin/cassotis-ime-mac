@@ -2,6 +2,7 @@
 #import "CandidateAppearance.h"
 #import "ProductName.h"
 #include <cmath>
+#include <iterator>
 
 NSString *CassotisDisplayVersion(void) {
     NSString *version=[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
@@ -67,8 +68,12 @@ CassotisCandidateColors CassotisColors(NSInteger theme, NSAppearance *appearance
 @property(nonatomic, strong) NSColor *fillColor;
 @property(nonatomic, strong) NSColor *strokeColor;
 @property(nonatomic) CGFloat trailingInset;
+// Zero keeps normal padding. A positive value uses the compact row layout.
+@property(nonatomic) CGFloat rowTextScale;
+- (CGFloat)compactMargins;
 @end
 @implementation CassotisCandidateButton
+- (CGFloat)compactMargins { return self.trailingInset>0?12+self.trailingInset:8; }
 - (NSSize)intrinsicContentSize {
     NSSize text=self.attributedTitle.size;
     return NSMakeSize(ceil(text.width)+16+self.trailingInset,ceil(text.height)+8);
@@ -80,11 +85,21 @@ CassotisCandidateColors CassotisColors(NSInteger theme, NSAppearance *appearance
         [self.fillColor setFill]; [path fill];
         [self.strokeColor setStroke]; path.lineWidth=1; [path stroke];
     }
-    NSRect text=NSInsetRect(self.bounds,8,4);
-    text.size.width=MAX(0,text.size.width-self.trailingInset);
-    text.origin.y=floor((self.bounds.size.height-self.attributedTitle.size.height)/2);
-    text.size.height=self.attributedTitle.size.height;
+    CGFloat scale=self.rowTextScale>0?self.rowTextScale:1;
+    CGFloat inset=self.rowTextScale>0?4:8;
+    CGFloat margins=self.rowTextScale>0?self.compactMargins:16+self.trailingInset;
+    CGFloat width=MAX(0,NSWidth(self.bounds)-margins);
+    CGFloat height=self.attributedTitle.size.height;
+    NSRect text=NSMakeRect(inset,floor((NSHeight(self.bounds)-height)/2),width,height);
+    if(scale<1) {
+        [NSGraphicsContext saveGraphicsState];
+        NSAffineTransform *transform=[NSAffineTransform transform];
+        [transform translateXBy:inset yBy:floor((NSHeight(self.bounds)-height*scale)/2)];
+        [transform scaleBy:scale]; [transform concat];
+        text=NSMakeRect(0,0,width/scale,height);
+    }
     [self.attributedTitle drawWithRect:text options:NSStringDrawingUsesLineFragmentOrigin|NSStringDrawingTruncatesLastVisibleLine];
+    if(scale<1) [NSGraphicsContext restoreGraphicsState];
 }
 @end
 
@@ -108,15 +123,28 @@ CassotisCandidateColors CassotisColors(NSInteger theme, NSAppearance *appearance
 }
 @end
 
-// The IMK client owns the pinyin line. Keep the artwork in a separate
-// trailing inset of the first candidate row, never underneath text or Tab.
-static NSImage *themeIllustration(NSInteger theme) {
-    if(theme<8 || theme>12) return nil;
+// Position each motif by its horizontal anchor in the original image.
+// The fan anchor falls between the two smaller fans.
+struct ArtworkSpec {
+    NSString *name;
+    CGFloat anchorX, heightScale;
+};
+static const ArtworkSpec artworkSpecs[]={
+    {@"tea-sprig",      0.775, 1},
+    {@"peach-blossom",  0.805, 1},
+    {@"moon-ridge",     0.816, 1},
+    {@"blue-sail",      0.816, 0.75},
+    {@"gilt-fans",      0.830, 1}
+};
+
+static NSImage *themeIllustration(NSInteger index) {
+    if(index<0 || index>=std::ssize(artworkSpecs)) return nil;
     static NSArray<NSImage *> *images;
     static dispatch_once_t once;
     dispatch_once(&once,^{
         NSMutableArray *loaded=[NSMutableArray array];
-        for(NSString *name in @[@"tea-sprig",@"peach-blossom",@"moon-ridge",@"blue-sail",@"gilt-fans"]) {
+        for(const auto &spec:artworkSpecs) {
+            NSString *name=spec.name;
             NSString *path=[NSBundle.mainBundle pathForResource:name ofType:@"png" inDirectory:@"skins"];
             if(!path && ![NSBundle.mainBundle.bundlePath.pathExtension isEqual:@"app"])
                 path=[NSString stringWithFormat:@"resources/skins/%@.png",name];
@@ -124,9 +152,58 @@ static NSImage *themeIllustration(NSInteger theme) {
         }
         images=[loaded copy];
     });
-    id image=images[theme-8];
+    id image=images[index];
     return [image isKindOfClass:NSImage.class]?image:nil;
 }
+
+// Windows decorates unused preedit space. IMK shows preedit in the client,
+// so use only the already available space between the completion and logo.
+static constexpr CGFloat artworkGap=8, artworkOverlap=14;
+@interface CassotisCandidateArtwork : NSView
+@property(nonatomic, strong) NSImage *image;
+@property(nonatomic, strong) NSColor *paper;
+@property(nonatomic) CGFloat heightScale;
+@property(nonatomic) CGFloat anchorX;
+- (void)placeAfter:(CGFloat)left logoX:(CGFloat)logoX height:(CGFloat)height;
+@end
+@implementation CassotisCandidateArtwork
+- (NSView *)hitTest:(NSPoint)point { (void)point; return nil; }
+- (void)placeAfter:(CGFloat)left logoX:(CGFloat)logoX height:(CGFloat)height {
+    // Only the soft edge of the illustration may run under the logo. Keep its
+    // visibility threshold independent of this overlap, even on narrow pages.
+    CGFloat room=MAX(0,logoX-artworkGap-left);
+    self.hidden=room<MAX(52,MIN(72,2*height));
+    self.frame=NSMakeRect(left,-6,MAX(0,logoX+artworkOverlap-left),height);
+}
+- (void)drawRect:(NSRect)dirtyRect {
+    (void)dirtyRect;
+    NSRect bounds=self.bounds;
+    CGFloat width=NSWidth(bounds), height=NSHeight(bounds);
+    // The subject of each panorama is at the right. Crop the left as text
+    // grows, keeping the artwork at a constant scale for this footer.
+    CGFloat aspect=self.image.size.width/self.image.size.height;
+    CGFloat span=NSMaxX(self.frame)-artworkOverlap-artworkGap;
+    CGFloat imageWidth=MIN(MIN(height,32)*self.heightScale*aspect,span*2.5);
+    CGFloat imageHeight=imageWidth/aspect;
+    CGFloat x=width-artworkOverlap-23-self.anchorX*imageWidth;
+    NSRect target=NSMakeRect(x,(height-imageHeight)/2,imageWidth,imageHeight);
+    [NSGraphicsContext saveGraphicsState];
+    NSRectClip(bounds);
+    [self.image drawInRect:target fromRect:NSZeroRect operation:NSCompositingOperationSourceOver
+        fraction:0.82 respectFlipped:NO hints:@{NSImageHintInterpolation:@(NSImageInterpolationHigh)}];
+    // The bundled illustrations have opaque backgrounds. Blend both ends
+    // into the theme so that cropping never leaves a hard vertical edge.
+    NSGradient *fade=[[NSGradient alloc] initWithStartingColor:self.paper
+        endingColor:[self.paper colorWithAlphaComponent:0]];
+    CGFloat fadeSpan=NSWidth(self.superview.bounds)-NSMinX(self.frame);
+    CGFloat leading=MIN(fadeSpan*0.3,height*1.5);
+    // A short branch can end before the right edge of the view.
+    CGFloat fadeStart=width-2*artworkOverlap, fadeEnd=MIN(width,NSMaxX(target));
+    [fade drawInRect:NSMakeRect(0,0,leading,height) angle:0];
+    [fade drawInRect:NSMakeRect(fadeStart,0,fadeEnd-fadeStart,height) angle:180];
+    [NSGraphicsContext restoreGraphicsState];
+}
+@end
 
 @interface CassotisCandidateContent : NSView
 @property(nonatomic) NSSize preferredSize;
@@ -139,8 +216,8 @@ static NSImage *themeIllustration(NSInteger theme) {
 @property(nonatomic, strong) NSView *footer;
 @property(nonatomic, strong) NSView *separator;
 @property(nonatomic, strong) NSButton *completion;
-@property(nonatomic, strong) NSImageView *logo, *illustration;
-@property(nonatomic) CGFloat naturalRowWidth, illustrationWidth;
+@property(nonatomic, strong) NSImageView *logo;
+@property(nonatomic, strong) CassotisCandidateArtwork *illustration;
 @property(nonatomic, strong) NSTextField *version;
 @property(nonatomic, strong) NSTextField *debugLabel;
 @property(nonatomic, strong) NSTextField *debugText;
@@ -152,20 +229,40 @@ static NSImage *themeIllustration(NSInteger theme) {
     [super layout];
     constexpr CGFloat padding=8,gap=4;
     CGFloat inner=MAX(0,self.bounds.size.width-2*padding);
-    CGFloat inset=MIN(self.illustrationWidth,MAX(0,inner-self.naturalRowWidth));
-    if(inset<52) inset=0;
-    self.illustration.hidden=inset==0;
-    self.illustration.frame=NSMakeRect(padding+inner-inset+5,NSHeight(self.bounds)-self.rowHeight-8,
-        MAX(0,inset-5),self.rowHeight);
     for(NSUInteger row=0;row<self.rows.count;++row) {
         NSArray<NSView *> *items=self.rows[row];
-        CGFloat available=MAX(0,inner-inset-gap*MAX(0,(NSInteger)items.count-1));
+        CGFloat available=MAX(0,inner-gap*MAX(0,(NSInteger)items.count-1));
         // Long text truncates within its row; all nine keyboard choices remain visible.
         std::vector<CGFloat> widths;
         CGFloat naturalWidth=0;
         for(NSView *item in items) {
             CGFloat width=item.subviews[0].intrinsicContentSize.width;
             widths.push_back(width); naturalWidth+=width;
+        }
+        // On narrow screens make room for a number and two Han characters
+        // per choice before truncating long phrases. Keep a uniform row font.
+        CGFloat scale=0;
+        if(naturalWidth>available) {
+            CGFloat minimum=0,compact=0,labels=0;
+            for(NSUInteger i=0;i<items.count;++i) {
+                CassotisCandidateButton *button=(CassotisCandidateButton *)items[i].subviews[0];
+                CGFloat margins=16+button.trailingInset;
+                CGFloat label=MIN(widths[i]-margins,ceil(button.font.pointSize*3.5));
+                minimum+=label+margins;
+                labels+=label; compact+=button.compactMargins;
+            }
+            if(minimum>available && labels>0) {
+                CGFloat size=((NSButton *)items.firstObject.subviews[0]).font.pointSize;
+                // Allow one point per label for pixel rounding. Keep the
+                // removal target and the 12-point minimum at every scale.
+                scale=MIN(1,MAX(12/size,(available-compact-items.count)/labels));
+                naturalWidth=0;
+                for(NSUInteger i=0;i<items.count;++i) {
+                    CassotisCandidateButton *button=(CassotisCandidateButton *)items[i].subviews[0];
+                    widths[i]=ceil((widths[i]-16-button.trailingInset)*scale)+button.compactMargins;
+                    naturalWidth+=widths[i];
+                }
+            }
         }
         CGFloat low=available,high=available;
         if(naturalWidth>available) {
@@ -178,12 +275,14 @@ static NSImage *themeIllustration(NSInteger theme) {
         }
         CGFloat x=padding,y=8+(self.rows.count-row)*self.rowHeight+5;
         if(NSInteger(row)==self.activeRowIndex) {
-            self.activeRow.frame=NSMakeRect(4,y,self.bounds.size.width-8-inset,self.rowHeight);
+            self.activeRow.frame=NSMakeRect(4,y,self.bounds.size.width-8,self.rowHeight);
             self.activeRowIndicator.frame=NSMakeRect(1,4,2,MAX(0,self.rowHeight-8));
         }
         for(NSUInteger i=0;i<items.count;++i) {
             NSView *item=items[i]; CGFloat width=floor(MIN(widths[i],low));
-            item.frame=NSMakeRect(x,y,self.vertical?inner-inset:width,self.rowHeight);
+            item.frame=NSMakeRect(x,y,self.vertical?inner:width,self.rowHeight);
+            CassotisCandidateButton *button=(CassotisCandidateButton *)item.subviews[0];
+            if(button.rowTextScale!=scale) { button.rowTextScale=scale; button.needsDisplay=YES; }
             item.subviews[0].frame=item.bounds;
             if(item.subviews.count>1) item.subviews[1].frame=NSMakeRect(MAX(0,width-22),0,MIN(22,width),self.rowHeight);
             x+=width+gap;
@@ -199,6 +298,9 @@ static NSImage *themeIllustration(NSInteger theme) {
     CGFloat completionWidth=MAX(0,brandX-12);
     if(self.debugLabel) completionWidth=MIN(completionWidth,ceil(self.completion.intrinsicContentSize.width));
     self.completion.frame=NSMakeRect(0,0,completionWidth,self.rowHeight);
+    if(self.illustration)
+        [self.illustration placeAfter:self.completion.enabled?ceil(self.completion.intrinsicContentSize.width):0
+            logoX:brandX height:self.rowHeight];
     if(self.debugLabel) {
         CGFloat left=self.completion.enabled?completionWidth+12:0;
         CGFloat labelWidth=ceil(self.debugLabel.intrinsicContentSize.width),available=MAX(0,inner-left);
@@ -407,18 +509,21 @@ NSView *CassotisCandidateView(const cassotis::Result &r, CGFloat size, NSString 
     NSView *separator=[[NSView alloc] init]; separator.wantsLayer=YES; separator.layer.backgroundColor=colors.border.CGColor;
     [background addSubview:separator]; background.separator=separator;
     CGFloat footerWidth=completion.intrinsicContentSize.width+12+20+5+ceil(version.intrinsicContentSize.width);
-    if(NSImage *art=themeIllustration(theme)) {
-        NSImageView *illustration=[NSImageView imageViewWithImage:art];
-        illustration.imageScaling=NSImageScaleProportionallyUpOrDown;
-        illustration.imageAlignment=NSImageAlignRight;
+    NSInteger artworkIndex=theme-8; // The illustrated themes start at 新茗.
+    if(NSImage *art=r.debugContextEnabled?nil:themeIllustration(artworkIndex)) {
+        CassotisCandidateArtwork *illustration=[[CassotisCandidateArtwork alloc] init];
+        illustration.image=art;
+        illustration.paper=colors.background;
+        illustration.anchorX=artworkSpecs[artworkIndex].anchorX;
+        illustration.heightScale=artworkSpecs[artworkIndex].heightScale;
+        // Draw into the existing bottom padding, clipped by the panel.
+        footer.clipsToBounds=NO;
         illustration.accessibilityIdentifier=@"candidate-illustration";
         [illustration setAccessibilityElement:NO];
-        [background addSubview:illustration]; background.illustration=illustration;
-        background.naturalRowWidth=ceil(rowWidth);
-        CGFloat artHeight=background.rowHeight*(theme==11?0.75:1.0);
-        background.illustrationWidth=5+ceil(MIN(180,artHeight*art.size.width/art.size.height));
+        [footer addSubview:illustration positioned:NSWindowBelow relativeTo:completion];
+        background.illustration=illustration;
     }
-    background.preferredSize=NSMakeSize(MIN(maximumWidth,MAX(180,MAX(ceil(rowWidth)+background.illustrationWidth,footerWidth)+16)),(rows.count+1)*background.rowHeight+21);
+    background.preferredSize=NSMakeSize(MIN(maximumWidth,MAX(180,MAX(ceil(rowWidth),footerWidth)+16)),(rows.count+1)*background.rowHeight+21);
     [background setFrameSize:background.preferredSize]; [background setNeedsLayout:YES]; [background layoutSubtreeIfNeeded];
     return background;
 }
